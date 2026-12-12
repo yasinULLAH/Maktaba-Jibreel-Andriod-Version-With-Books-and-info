@@ -71,6 +71,144 @@ def _safe_int(val, default=0):
         return default
 
 
+def _extract_ordered_categories(cur):
+    try:
+        rows = cur.execute('SELECT MJCN, Name, P_MJCN, SortKey FROM Category').fetchall()
+        if not rows:
+            return [], []
+        by_id = {_safe_int(r[0]): r for r in rows}
+        children_map = {}
+        roots = []
+        for r in rows:
+            parent_id = _safe_int(r[2])
+            if parent_id == 0 or parent_id not in by_id or parent_id == _safe_int(r[0]):
+                roots.append(r)
+            else:
+                children_map.setdefault(parent_id, []).append(r)
+
+        ordered_rows = []
+        visited = set()
+
+        def walk(node):
+            nid = _safe_int(node[0])
+            if nid in visited:
+                return
+            visited.add(nid)
+            ordered_rows.append(node)
+            kids = sorted(children_map.get(nid, []), key=lambda x: (_safe_int(x[3]), _safe_int(x[0])))
+            for k in kids:
+                walk(k)
+
+        for root in sorted(roots, key=lambda x: (_safe_int(x[3]), _safe_int(x[0]))):
+            walk(root)
+        for r in rows:
+            if _safe_int(r[0]) not in visited:
+                walk(r)
+
+        names = []
+        nodes = []
+        for r in ordered_rows:
+            name = str(r[1]).strip() if r[1] is not None else ''
+            if name:
+                names.append(name)
+                nodes.append({
+                    'mjcn': _safe_int(r[0]),
+                    'name': name,
+                    'p_mjcn': _safe_int(r[2]),
+                    'sort_key': _safe_int(r[3]),
+                })
+        return names, nodes
+    except Exception:
+        try:
+            names = [
+                str(r[0]).strip()
+                for r in cur.execute('SELECT Name FROM Category')
+                if r[0] is not None and str(r[0]).strip()
+            ]
+            return names, []
+        except Exception:
+            return [], []
+
+
+def _extract_toc_rows(cur, pdf_filename, include_toc_ids=False):
+    toc_entries = []
+    anchor_prefix = f'../PDF/{pdf_filename}#page=' if pdf_filename else '#page='
+    try:
+        rows = cur.execute('SELECT * FROM Title ORDER BY SortKey, TitleID').fetchall()
+    except Exception:
+        try:
+            rows = cur.execute('SELECT * FROM Title').fetchall()
+        except Exception:
+            rows = []
+
+    for line in rows:
+        if len(line) >= 3:
+            heading_text = str(line[1]).strip() if line[1] is not None else ''
+            page_num = str(line[2]).strip() if line[2] is not None else '1'
+        elif len(line) == 2:
+            heading_text = str(line[0]).strip() if line[0] is not None else ''
+            page_num = str(line[1]).strip() if line[1] is not None else '1'
+        else:
+            continue
+
+        if heading_text:
+            entry = {
+                'heading': heading_text,
+                'page': page_num,
+                'pdf_anchor': f'{anchor_prefix}{page_num}',
+            }
+            if include_toc_ids and len(line) >= 5:
+                entry['title_id'] = _safe_int(line[0])
+                entry['parent_id'] = _safe_int(line[3])
+                entry['sort_key'] = _safe_int(line[4])
+            toc_entries.append(entry)
+    return toc_entries
+
+
+def _fetch_content_rows(cur):
+    grouped = {}
+    order = []
+    try:
+        cursor = cur.execute('SELECT ContentID, PageNo, ContentF, ContentP FROM Content ORDER BY PageNo, ContentID')
+    except Exception:
+        try:
+            cursor = cur.execute('SELECT * FROM Content')
+        except Exception:
+            return []
+
+    for line in cursor:
+        if len(line) < 4:
+            continue
+        cid = _safe_int(line[0])
+        page = _safe_int(line[1])
+        text_f = str(line[2]) if line[2] is not None else ''
+        text_p = str(line[3]) if line[3] is not None else ''
+        body = text_p if text_p.strip() else text_f
+        if page not in grouped:
+            grouped[page] = {
+                'content_id': cid,
+                'page': page,
+                'parts': [body],
+                'parts_f': [text_f],
+            }
+            order.append(page)
+        else:
+            if body:
+                grouped[page]['parts'].append(body)
+            if text_f:
+                grouped[page]['parts_f'].append(text_f)
+
+    return [
+        {
+            'content_id': grouped[p]['content_id'],
+            'page': p,
+            'text': '\n'.join(part for part in grouped[p]['parts'] if part),
+            'text_plain': '\n'.join(part for part in grouped[p]['parts_f'] if part),
+        }
+        for p in order
+    ]
+
+
 def extract_mjbz_data(db_path, include_content=False, include_toc_ids=False):
     filename = os.path.basename(db_path)
     book_id = filename[:-5] if filename.endswith('.mjbz') else filename
@@ -103,55 +241,22 @@ def extract_mjbz_data(db_path, include_content=False, include_toc_ids=False):
         if not pdf_filename and len(info_dict) > 11:
             pdf_filename = list(info_dict.values())[11]
 
-        categories = []
-        try:
-            categories = [
-                str(row[0]).strip()
-                for row in cur.execute('SELECT Name FROM Category ORDER BY P_MJCN')
-                if row[0] is not None and str(row[0]).strip()
-            ]
-        except Exception:
-            try:
-                categories = [
-                    str(row[0]).strip()
-                    for row in cur.execute('SELECT Name FROM Category')
-                    if row[0] is not None and str(row[0]).strip()
-                ]
-            except Exception as e:
-                print(f'Warning extracting Category table from {db_path}: {e}')
-
+        categories, category_nodes = _extract_ordered_categories(cur)
         category_path = '/'.join(categories)
+        toc_entries = _extract_toc_rows(cur, pdf_filename, include_toc_ids=include_toc_ids)
 
-        toc_entries = []
-        anchor_prefix = f'../PDF/{pdf_filename}#page=' if pdf_filename else '#page='
-        try:
-            for line in cur.execute('SELECT * FROM Title'):
-                if len(line) >= 3:
-                    heading_text = str(line[1]).strip() if line[1] is not None else ''
-                    page_num = str(line[2]).strip() if line[2] is not None else '1'
-                elif len(line) == 2:
-                    heading_text = str(line[0]).strip() if line[0] is not None else ''
-                    page_num = str(line[1]).strip() if line[1] is not None else '1'
-                else:
-                    continue
-
-                if heading_text:
-                    entry = {
-                        'heading': heading_text,
-                        'page': page_num,
-                        'pdf_anchor': f'{anchor_prefix}{page_num}',
-                    }
-                    if include_toc_ids and len(line) >= 5:
-                        entry['title_id'] = _safe_int(line[0])
-                        entry['parent_id'] = _safe_int(line[3])
-                        entry['sort_key'] = _safe_int(line[4])
-                    toc_entries.append(entry)
-        except Exception as e:
-            print(f'Warning extracting Title table from {db_path}: {e}')
-
+        has_text = False
         pages = None
         if include_content:
             pages = _fetch_content_rows(cur)
+            has_text = any(p['text'].strip() for p in pages)
+        else:
+            try:
+                has_text = cur.execute(
+                    "SELECT 1 FROM Content WHERE length(trim(coalesce(ContentP,'')))>0 OR length(trim(coalesce(ContentF,'')))>0 LIMIT 1"
+                ).fetchone() is not None
+            except Exception:
+                has_text = False
 
         book_data.update({
             'book_title': book_title,
@@ -162,8 +267,10 @@ def extract_mjbz_data(db_path, include_content=False, include_toc_ids=False):
             'description': info_dict.get('Description', ''),
             'version': info_dict.get('Version', ''),
             'pdf_filename': pdf_filename,
+            'has_text': has_text,
             'categories': categories,
             'category_path': category_path,
+            'category_nodes': category_nodes,
             'table_of_contents': toc_entries,
             'total_headings': len(toc_entries),
             'raw_information': info_dict,
@@ -180,40 +287,36 @@ def extract_mjbz_data(db_path, include_content=False, include_toc_ids=False):
             con.close()
 
 
-def _fetch_content_rows(cur):
-    rows = []
-    try:
-        for line in cur.execute('SELECT ContentID, PageNo, ContentF, ContentP FROM Content ORDER BY PageNo, ContentID'):
-            text_p = str(line[3]) if line[3] is not None else ''
-            text_f = str(line[2]) if line[2] is not None else ''
-            rows.append({
-                'content_id': _safe_int(line[0]),
-                'page': _safe_int(line[1]),
-                'text': text_p if text_p.strip() else text_f,
-                'text_plain': text_f,
-            })
-    except Exception:
-        try:
-            for line in cur.execute('SELECT * FROM Content'):
-                if len(line) >= 4:
-                    text_p = str(line[3]) if line[3] is not None else ''
-                    text_f = str(line[2]) if line[2] is not None else ''
-                    rows.append({
-                        'content_id': _safe_int(line[0]),
-                        'page': _safe_int(line[1]),
-                        'text': text_p if text_p.strip() else text_f,
-                        'text_plain': text_f,
-                    })
-        except Exception:
-            pass
-    return rows
-
-
 def extract_book_pages(db_path):
     con = None
     try:
         con = open_mjbz_readonly(db_path)
         return _fetch_content_rows(con.cursor())
+    finally:
+        if con is not None:
+            con.close()
+
+
+def extract_book_toc_with_ids(db_path, pdf_filename=''):
+    con = None
+    try:
+        con = open_mjbz_readonly(db_path)
+        return _extract_toc_rows(con.cursor(), pdf_filename, include_toc_ids=True)
+    finally:
+        if con is not None:
+            con.close()
+
+
+def run_readonly_sql(db_path, sql_query, max_rows=500):
+    con = None
+    try:
+        con = open_mjbz_readonly(db_path)
+        con.execute('PRAGMA query_only = ON')
+        cur = con.cursor()
+        cur.execute(sql_query)
+        columns = [desc[0] for desc in cur.description] if cur.description else []
+        rows = cur.fetchmany(max_rows)
+        return columns, rows
     finally:
         if con is not None:
             con.close()
@@ -236,15 +339,14 @@ def load_library(
     results = [None] * total
     completed = 0
 
-    with ThreadPoolExecutor(max_workers=worker_count) as executor:
+    executor = ThreadPoolExecutor(max_workers=worker_count)
+    try:
         future_map = {
             executor.submit(extract_mjbz_data, path, include_content, include_toc_ids): idx
             for idx, path in enumerate(mjbz_files)
         }
         for future in as_completed(future_map):
             if cancel_event is not None and cancel_event.is_set():
-                for pending in future_map:
-                    pending.cancel()
                 break
             idx = future_map[future]
             try:
@@ -254,6 +356,8 @@ def load_library(
             completed += 1
             if progress_cb is not None:
                 progress_cb(completed, total)
+    finally:
+        executor.shutdown(wait=True, cancel_futures=True)
 
     return [item for item in results if item is not None]
 
@@ -290,51 +394,55 @@ def filter_books(books, keywords=None, scope='all', match_all=False):
 
 
 def _strip_internal_fields(book):
-    return {k: v for k, v in book.items() if k != 'file_path'}
+    excluded = {'file_path', 'category_nodes', 'has_text'}
+    return {k: v for k, v in book.items() if k not in excluded}
 
 
-def export_json_bundle(books, output_dir, compact=False):
+def export_json_bundle(books, output_dir, compact=False, write_metadata=True, write_manifest=True):
     os.makedirs(output_dir, exist_ok=True)
     serializable = [_strip_internal_fields(b) for b in books]
 
-    metadata_path = os.path.join(output_dir, 'metadata.json')
     dump_kwargs = {'ensure_ascii': False}
     if compact:
         dump_kwargs['separators'] = (',', ':')
     else:
         dump_kwargs['indent'] = 2
 
-    with open(metadata_path, 'w', encoding='utf-8') as f:
-        json.dump(serializable, f, **dump_kwargs)
+    metadata_path = None
+    if write_metadata:
+        metadata_path = os.path.join(output_dir, 'metadata.json')
+        with open(metadata_path, 'w', encoding='utf-8') as f:
+            json.dump(serializable, f, **dump_kwargs)
 
-    unique_categories = sorted(
-        {cat for book in serializable for cat in book.get('categories', [])}
-    )
-    manifest_data = {
-        'dataset_name': 'Maktaba Jibreel Library',
-        'total_books': len(serializable),
-        'total_indexed_headings': sum(b.get('total_headings', 0) for b in serializable),
-        'categories': unique_categories,
-        'books_manifest': [
-            {
-                'book_id': b['book_id'],
-                'file_name': b['file_name'],
-                'book_title': b['book_title'],
-                'author': b.get('author', ''),
-                'publisher': b.get('publisher', ''),
-                'language': b.get('language', ''),
-                'page_count': b.get('page_count', 0),
-                'pdf_filename': b['pdf_filename'],
-                'category_path': b['category_path'],
-                'headings_count': b['total_headings'],
-            }
-            for b in serializable
-        ],
-    }
-
-    manifest_path = os.path.join(output_dir, 'manifest.json')
-    with open(manifest_path, 'w', encoding='utf-8') as f:
-        json.dump(manifest_data, f, **dump_kwargs)
+    manifest_path = None
+    if write_manifest:
+        unique_categories = sorted(
+            {cat for book in serializable for cat in book.get('categories', [])}
+        )
+        manifest_data = {
+            'dataset_name': 'Maktaba Jibreel Library',
+            'total_books': len(serializable),
+            'total_indexed_headings': sum(b.get('total_headings', 0) for b in serializable),
+            'categories': unique_categories,
+            'books_manifest': [
+                {
+                    'book_id': b['book_id'],
+                    'file_name': b['file_name'],
+                    'book_title': b['book_title'],
+                    'author': b.get('author', ''),
+                    'publisher': b.get('publisher', ''),
+                    'language': b.get('language', ''),
+                    'page_count': b.get('page_count', 0),
+                    'pdf_filename': b['pdf_filename'],
+                    'category_path': b['category_path'],
+                    'headings_count': b['total_headings'],
+                }
+                for b in serializable
+            ],
+        }
+        manifest_path = os.path.join(output_dir, 'manifest.json')
+        with open(manifest_path, 'w', encoding='utf-8') as f:
+            json.dump(manifest_data, f, **dump_kwargs)
 
     return metadata_path, manifest_path
 
@@ -355,8 +463,8 @@ def export_csv(books, output_dir, include_toc=True):
         writer = csv.writer(f)
         writer.writerow([
             'book_id', 'file_name', 'book_title', 'author', 'publisher',
-            'language', 'page_count', 'total_headings', 'pdf_filename',
-            'category_path', 'description',
+            'language', 'page_count', 'total_headings', 'has_text',
+            'pdf_filename', 'category_path', 'description',
         ])
         for b in books:
             writer.writerow([
@@ -368,6 +476,7 @@ def export_csv(books, output_dir, include_toc=True):
                 b.get('language', ''),
                 b.get('page_count', 0),
                 b.get('total_headings', 0),
+                b.get('has_text', False),
                 b.get('pdf_filename', ''),
                 b.get('category_path', ''),
                 b.get('description', ''),
@@ -399,6 +508,87 @@ def export_csv(books, output_dir, include_toc=True):
                     ])
 
     return summary_path, toc_path
+
+
+def export_text_books(
+    books,
+    output_dir,
+    fmt='md',
+    nested_folders=True,
+    skip_empty=True,
+    progress_cb=None,
+    cancel_event=None,
+):
+    os.makedirs(output_dir, exist_ok=True)
+    ext = 'md' if fmt == 'md' else 'txt'
+    written = 0
+    skipped = 0
+    errors = []
+    total = len(books)
+
+    for idx, book in enumerate(books, 1):
+        if cancel_event is not None and cancel_event.is_set():
+            break
+
+        db_path = book.get('file_path', '')
+        pages = book.get('pages')
+        if pages is None and db_path and os.path.isfile(db_path):
+            pages = extract_book_pages(db_path)
+        pages = pages or []
+
+        non_empty_pages = [p for p in pages if p.get('text', '').strip()]
+        if skip_empty and not non_empty_pages:
+            skipped += 1
+            if progress_cb:
+                progress_cb(idx, total)
+            continue
+
+        categories = book.get('categories', [])
+        if nested_folders and categories:
+            rel_parts = [sanitize_filename(cat, fallback='Uncategorized', max_len=80) for cat in categories]
+            target_dir = os.path.join(output_dir, *rel_parts)
+        else:
+            target_dir = output_dir
+
+        book_title = book.get('book_title', '') or book.get('book_id', 'book')
+        safe_name = sanitize_filename(book_title, fallback=book.get('book_id', 'book'))
+        file_path = os.path.join(target_dir, f'{safe_name}.{ext}')
+        if os.path.exists(file_path):
+            file_path = os.path.join(target_dir, f"{safe_name}_{book.get('book_id', '')}.{ext}")
+
+        try:
+            os.makedirs(target_dir, exist_ok=True)
+            with open(file_path, 'w', encoding='utf-8') as f:
+                if ext == 'md':
+                    f.write(f'# {book_title}\n\n')
+                    f.write(f"- **Book ID:** {book.get('book_id', '')}\n")
+                    if book.get('author'):
+                        f.write(f"- **Author:** {book.get('author')}\n")
+                    if book.get('publisher'):
+                        f.write(f"- **Publisher:** {book.get('publisher')}\n")
+                    if book.get('category_path'):
+                        f.write(f"- **Category:** {book.get('category_path')}\n")
+                    if book.get('pdf_filename'):
+                        f.write(f"- **PDF:** {book.get('pdf_filename')}\n")
+                    f.write('\n---\n\n')
+                    for p in non_empty_pages:
+                        f.write(f"## Page {p['page']}\n\n{p['text'].strip()}\n\n")
+                else:
+                    f.write(f'{book_title}\n')
+                    f.write(f"Author: {book.get('author', '')}\n")
+                    f.write(f"Publisher: {book.get('publisher', '')}\n")
+                    f.write(f"Category: {book.get('category_path', '')}\n")
+                    f.write('=' * 64 + '\n\n')
+                    for p in non_empty_pages:
+                        f.write(f"--- Page {p['page']} ---\n{p['text'].strip()}\n\n")
+            written += 1
+        except Exception as e:
+            errors.append(f'{file_path}: {e}')
+
+        if progress_cb:
+            progress_cb(idx, total)
+
+    return {'written': written, 'skipped': skipped, 'errors': errors}
 
 
 def export_html_folders(
@@ -513,12 +703,14 @@ def copy_matching_pdfs(
     scope='categories',
     match_all=False,
     organize_by_category=False,
+    overwrite=True,
     progress_cb=None,
     cancel_event=None,
 ):
     os.makedirs(dest_dir, exist_ok=True)
     matches = preview_matching_pdfs(books, pdf_source_dir, keywords, scope=scope, match_all=match_all)
     copied = 0
+    skipped_existing = 0
     missing = 0
     no_pdf = 0
     errors = []
@@ -541,11 +733,14 @@ def copy_matching_pdfs(
                 target_folder = dest_dir
             os.makedirs(target_folder, exist_ok=True)
             dst_path = os.path.join(target_folder, os.path.basename(pdf_name))
-            try:
-                shutil.copy2(item['src_path'], dst_path)
-                copied += 1
-            except Exception as e:
-                errors.append(f'{pdf_name}: {e}')
+            if not overwrite and os.path.exists(dst_path):
+                skipped_existing += 1
+            else:
+                try:
+                    shutil.copy2(item['src_path'], dst_path)
+                    copied += 1
+                except Exception as e:
+                    errors.append(f'{pdf_name}: {e}')
 
         if progress_cb:
             progress_cb(idx, total)
@@ -553,13 +748,16 @@ def copy_matching_pdfs(
     return {
         'total_matched': total,
         'copied': copied,
+        'skipped_existing': skipped_existing,
         'missing': missing,
         'no_pdf': no_pdf,
         'errors': errors,
     }
 
 
-def _search_single_file_content(book, query, case_sensitive=False):
+def _search_single_file_content(book, query, case_sensitive=False, compiled_regex=None, cancel_event=None):
+    if cancel_event is not None and cancel_event.is_set():
+        return []
     db_path = book.get('file_path', '')
     if not db_path or not os.path.isfile(db_path):
         return []
@@ -570,21 +768,37 @@ def _search_single_file_content(book, query, case_sensitive=False):
     try:
         con = open_mjbz_readonly(db_path)
         cur = con.cursor()
-        for row in cur.execute('SELECT PageNo, ContentF, ContentP FROM Content'):
+        for row in cur.execute('SELECT PageNo, ContentF, ContentP FROM Content ORDER BY PageNo, ContentID'):
+            if cancel_event is not None and cancel_event.is_set():
+                break
             page_no = _safe_int(row[0])
             text_p = str(row[2]) if row[2] is not None else ''
             text_f = str(row[1]) if row[1] is not None else ''
             body = text_p if text_p.strip() else text_f
-            haystack = body if case_sensitive else body.lower()
-            pos = haystack.find(needle)
-            if pos == -1 and text_f and text_f != body:
-                haystack_f = text_f if case_sensitive else text_f.lower()
-                pos = haystack_f.find(needle)
+
+            match_span = None
+            if compiled_regex is not None:
+                m = compiled_regex.search(body)
+                if m is None and text_f and text_f != body:
+                    m = compiled_regex.search(text_f)
+                    if m is not None:
+                        body = text_f
+                if m is not None:
+                    match_span = (m.start(), m.end())
+            else:
+                haystack = body if case_sensitive else body.lower()
+                pos = haystack.find(needle)
+                if pos == -1 and text_f and text_f != body:
+                    haystack_f = text_f if case_sensitive else text_f.lower()
+                    pos = haystack_f.find(needle)
+                    if pos != -1:
+                        body = text_f
                 if pos != -1:
-                    body = text_f
-            if pos != -1:
-                start = max(0, pos - 60)
-                end = min(len(body), pos + len(query) + 100)
+                    match_span = (pos, pos + len(query))
+
+            if match_span is not None:
+                start = max(0, match_span[0] - 60)
+                end = min(len(body), match_span[1] + 100)
                 snippet = body[start:end].replace('\r', ' ').replace('\n', ' ').strip()
                 pdf_name = book.get('pdf_filename', '')
                 hits.append({
@@ -609,6 +823,7 @@ def search_content_across_books(
     books,
     query,
     case_sensitive=False,
+    use_regex=False,
     max_results=500,
     workers=None,
     progress_cb=None,
@@ -616,20 +831,32 @@ def search_content_across_books(
 ):
     if not query or not books:
         return []
+
+    compiled_regex = None
+    if use_regex:
+        flags = 0 if case_sensitive else re.IGNORECASE
+        compiled_regex = re.compile(query, flags)
+
     total = len(books)
     worker_count = workers or min(32, (os.cpu_count() or 4) * 2)
     results = []
     completed = 0
 
-    with ThreadPoolExecutor(max_workers=worker_count) as executor:
+    executor = ThreadPoolExecutor(max_workers=worker_count)
+    try:
         futures = [
-            executor.submit(_search_single_file_content, book, query, case_sensitive)
+            executor.submit(
+                _search_single_file_content,
+                book,
+                query,
+                case_sensitive,
+                compiled_regex,
+                cancel_event,
+            )
             for book in books
         ]
         for future in as_completed(futures):
             if cancel_event is not None and cancel_event.is_set():
-                for pending in futures:
-                    pending.cancel()
                 break
             try:
                 hits = future.result()
@@ -637,16 +864,102 @@ def search_content_across_books(
                     results.extend(hits)
                     if len(results) >= max_results:
                         results = results[:max_results]
-                        for pending in futures:
-                            pending.cancel()
+                        if cancel_event is not None:
+                            cancel_event.set()
                         break
             except Exception:
                 pass
             completed += 1
             if progress_cb:
                 progress_cb(completed, total)
+    finally:
+        executor.shutdown(wait=True, cancel_futures=True)
 
     return results
+
+
+def audit_library(books, pdf_dir=''):
+    issues = []
+    title_seen = {}
+    pdf_seen = {}
+    has_pdf_dir = bool(pdf_dir and os.path.isdir(pdf_dir))
+
+    summary = {
+        'total_books': len(books),
+        'missing_pdf_field': 0,
+        'missing_pdf_on_disk': 0,
+        'no_toc_headings': 0,
+        'no_content_text': 0,
+        'duplicate_titles': 0,
+        'duplicate_pdfs': 0,
+    }
+
+    for b in books:
+        bid = b.get('book_id', '')
+        title = b.get('book_title', '').strip()
+        pdf_name = b.get('pdf_filename', '').strip()
+
+        if title:
+            title_seen.setdefault(title, []).append(bid)
+        if pdf_name:
+            pdf_seen.setdefault(pdf_name.lower(), []).append(bid)
+
+        if not pdf_name:
+            summary['missing_pdf_field'] += 1
+            issues.append({
+                'book_id': bid,
+                'book_title': title,
+                'issue_type': 'No PDF Filename',
+                'detail': 'Information.PDF is empty',
+            })
+        elif has_pdf_dir and not os.path.isfile(os.path.join(pdf_dir, pdf_name)):
+            summary['missing_pdf_on_disk'] += 1
+            issues.append({
+                'book_id': bid,
+                'book_title': title,
+                'issue_type': 'Missing PDF on Disk',
+                'detail': pdf_name,
+            })
+
+        if b.get('total_headings', 0) == 0:
+            summary['no_toc_headings'] += 1
+            issues.append({
+                'book_id': bid,
+                'book_title': title,
+                'issue_type': 'Empty TOC',
+                'detail': 'Title table has 0 headings',
+            })
+
+        if not b.get('has_text', False):
+            summary['no_content_text'] += 1
+            issues.append({
+                'book_id': bid,
+                'book_title': title,
+                'issue_type': 'No Content Text',
+                'detail': 'Content table has no extracted text (PDF-only or empty)',
+            })
+
+    for title, ids in title_seen.items():
+        if len(ids) > 1:
+            summary['duplicate_titles'] += 1
+            issues.append({
+                'book_id': ', '.join(ids),
+                'book_title': title,
+                'issue_type': 'Duplicate Title',
+                'detail': f'{len(ids)} books share this exact title',
+            })
+
+    for pdf_lower, ids in pdf_seen.items():
+        if len(ids) > 1:
+            summary['duplicate_pdfs'] += 1
+            issues.append({
+                'book_id': ', '.join(ids),
+                'book_title': '',
+                'issue_type': 'Shared PDF Filename',
+                'detail': f'{pdf_lower} referenced by {len(ids)} books',
+            })
+
+    return summary, issues
 
 
 def generate_metadata_and_manifest(
@@ -680,7 +993,7 @@ def parse_args():
     parser.add_argument('--output-dir', default=DEFAULT_OUTPUT_DIR, help='Destination output directory')
     parser.add_argument(
         '--mode',
-        choices=['json', 'jsonl', 'csv', 'html', 'pdf-copy', 'all'],
+        choices=['json', 'jsonl', 'csv', 'html', 'md', 'txt', 'pdf-copy', 'audit', 'all'],
         default='json',
         help='Extraction mode',
     )
@@ -690,9 +1003,9 @@ def parse_args():
     parser.add_argument('--keywords', default='', help='Comma-separated keywords for filtering or PDF copy')
     parser.add_argument('--scope', choices=['all', 'categories', 'title', 'author'], default='categories')
     parser.add_argument('--match-all', action='store_true', help='Require all keywords instead of any')
-    parser.add_argument('--pdf-dir', default='', help='Source PDF directory for pdf-copy mode')
-    parser.add_argument('--nested-html', action='store_true', default=True, help='Nest HTML files by category')
-    parser.add_argument('--flat-html', action='store_true', help='Write all HTML files into a single folder')
+    parser.add_argument('--pdf-dir', default='', help='Source PDF directory for pdf-copy or audit mode')
+    parser.add_argument('--nested-html', action='store_true', default=True, help='Nest HTML/MD/TXT files by category')
+    parser.add_argument('--flat-html', action='store_true', help='Write all HTML/MD/TXT files into a single folder')
     parser.add_argument('--workers', type=int, default=None, help='Concurrent worker threads')
     return parser.parse_args()
 
@@ -737,6 +1050,11 @@ def main():
         )
         print(f"HTML export: {stats['written']} written, {stats['skipped']} skipped, {len(stats['errors'])} errors")
 
+    if args.mode in ('md', 'txt'):
+        out_sub = os.path.join(args.output_dir, f'{args.mode}_books')
+        stats = export_text_books(books, out_sub, fmt=args.mode, nested_folders=not args.flat_html)
+        print(f"{args.mode.upper()} export: {stats['written']} written, {stats['skipped']} skipped, {len(stats['errors'])} errors")
+
     if args.mode == 'pdf-copy':
         pdf_keywords = keywords or ['فتاوی', 'فتوی', 'فقہ']
         pdf_dir = args.pdf_dir or os.path.abspath(os.path.join(args.input_dir, '..', 'PDF'))
@@ -750,6 +1068,13 @@ def main():
             match_all=args.match_all,
         )
         print(f"PDF copy: {stats['copied']} copied, {stats['missing']} missing, {stats['no_pdf']} without PDF")
+
+    if args.mode == 'audit':
+        summary, issues = audit_library(books, pdf_dir=args.pdf_dir)
+        audit_path = os.path.join(args.output_dir, 'library_audit.json')
+        with open(audit_path, 'w', encoding='utf-8') as f:
+            json.dump({'summary': summary, 'issues': issues}, f, ensure_ascii=False, indent=2)
+        print(f'Audit saved to {audit_path}: {summary}')
 
     elapsed = time.perf_counter() - start_time
     print(f'Finished in {elapsed:.2f}s.')
