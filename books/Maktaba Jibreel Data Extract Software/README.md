@@ -14,8 +14,8 @@ Fast multi-threaded extraction suite (PySide6 GUI + Python CLI) for `.mjbz` SQLi
 | `copy only fatawa and fiqh files of pdf.py` | CLI shortcut to filter & copy matching PDFs (default: Fatawa/Fiqh) |
 | `requirements.txt` | GUI dependency (`PySide6>=6.5.0`) |
 | `settings.json` | Persistent GUI folder paths, thread count, theme & reader zoom settings |
-| `metadata.json` | Generated locally or by GitHub Actions (`5,181` books, `213.72 MB` — published via Releases `dataset-latest`) |
-| `manifest.json` | Dataset summary, category list (`721`), and compact book manifest (`2.87 MB`) |
+| `metadata.json` | Generated locally or by GitHub Actions & committed via Git LFS (`5,181` books, `213.72 MB`) |
+| `manifest.json` | Dataset summary, category list (`721`), and compact book manifest (`2.81 MB`) |
 
 ## GUI Application Features
 
