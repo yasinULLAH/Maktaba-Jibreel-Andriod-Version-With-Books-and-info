@@ -1,0 +1,93 @@
+name: Generate Maktaba Jibreel Metadata JSON
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'books/**/*.mjbz'
+      - 'books/Maktaba Jibreel Data Extract Software/extract_mjbz_json.py'
+      - '.github/workflows/generate-metadata.yml'
+  workflow_dispatch:
+    inputs:
+      include_content:
+        description: 'Include full page text from Content table'
+        required: false
+        default: false
+        type: boolean
+      compact:
+        description: 'Generate minified compact JSON'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-metadata:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Generate metadata.json and manifest.json
+        run: |
+          ARGS=""
+          if [ "${{ inputs.include_content }}" = "true" ]; then
+            ARGS="$ARGS --include-content"
+          fi
+          if [ "${{ inputs.compact }}" = "true" ]; then
+            ARGS="$ARGS --compact"
+          fi
+          python "books/Maktaba Jibreel Data Extract Software/extract_mjbz_json.py" $ARGS
+          ls -lh "books/Maktaba Jibreel Data Extract Software/metadata.json" "books/Maktaba Jibreel Data Extract Software/manifest.json"
+
+      - name: Package metadata.json.zip
+        run: |
+          python -c '
+          import zipfile, os
+          out_dir = "books/Maktaba Jibreel Data Extract Software"
+          zip_path = os.path.join(out_dir, "metadata.json.zip")
+          with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+              zf.write(os.path.join(out_dir, "metadata.json"), arcname="metadata.json")
+          print("Created", zip_path, round(os.path.getsize(zip_path)/1048576, 2), "MB")
+          '
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: maktaba-jibreel-json-dataset
+          path: |
+            books/Maktaba Jibreel Data Extract Software/metadata.json
+            books/Maktaba Jibreel Data Extract Software/manifest.json
+          retention-days: 90
+
+      - name: Publish to GitHub Release (dataset-latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="dataset-latest"
+          OUT_DIR="books/Maktaba Jibreel Data Extract Software"
+          SUMMARY=$(python - <<'PY'
+          import json
+          with open("books/Maktaba Jibreel Data Extract Software/manifest.json", encoding="utf-8") as f:
+              m = json.load(f)
+          print(f"{m['total_books']:,} books, {m['total_indexed_headings']:,} headings, {len(m['categories'])} categories")
+          PY
+          )
+          NOTES="Automated extraction: ${SUMMARY} (commit ${{ github.sha }})."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes "$NOTES"
+            gh release upload "$TAG" "$OUT_DIR/metadata.json.zip" "$OUT_DIR/manifest.json" --clobber
+          else
+            gh release create "$TAG" "$OUT_DIR/metadata.json.zip" "$OUT_DIR/manifest.json" --title "Maktaba Jibreel JSON Dataset (Latest)" --notes "$NOTES"
+          fi

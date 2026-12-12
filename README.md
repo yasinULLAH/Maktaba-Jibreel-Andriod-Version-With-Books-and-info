@@ -5,9 +5,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Books-1%2C726%20(.mjbz)-0f766e?style=flat-square" alt="Books Count">
-  <img src="https://img.shields.io/badge/Indexed%20Headings-401%2C305-0369a1?style=flat-square" alt="Indexed Headings">
-  <img src="https://img.shields.io/badge/Categories-565-7c3aed?style=flat-square" alt="Categories">
+  <img src="https://img.shields.io/badge/Books-5%2C181%20(.mjbz)-0f766e?style=flat-square" alt="Books Count">
+  <img src="https://img.shields.io/badge/Indexed%20Headings-1%2C245%2C625-0369a1?style=flat-square" alt="Indexed Headings">
+  <img src="https://img.shields.io/badge/Categories-721-7c3aed?style=flat-square" alt="Categories">
   <img src="https://img.shields.io/badge/Python-3.8%2B%20%7C%20PySide6%20GUI-3776ab?style=flat-square" alt="Python">
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Android%20%7C%20Cross--Platform-334155?style=flat-square" alt="Platform">
 </p>
@@ -30,11 +30,11 @@ This repository houses the complete structured **Maktaba Jibreel** digital libra
 
 | Metric | Value |
 | --- | --- |
-| Total `.mjbz` Book Databases | **1,726** (`~1.65 GB` total) |
-| Total Indexed TOC Headings | **401,305** |
-| Unique Categories | **565** |
-| Books Linked to PDF Filenames | **1,426** |
-| Languages | Urdu (`ur`: 1,611), Arabic (`ar`: 114), English (`en`: 1) |
+| Total `.mjbz` Book Databases | **5,181** (`5.07 GB` / `5,188 MB` total) |
+| Total Indexed TOC Headings | **1,245,625** |
+| Unique Categories | **721** |
+| Books Linked to PDF Filenames | **4,271** |
+| Languages | Urdu (`ur`: 4,840), Arabic (`ar`: 340), English (`en`: 1) |
 
 ---
 
@@ -42,10 +42,11 @@ This repository houses the complete structured **Maktaba Jibreel** digital libra
 
 ```text
 Maktaba-Jibreel-Andriod-Version-With-Books-and-info/
+├── .github/workflows/generate-metadata.yml
 ├── README.md
 ├── Maktaba+Jibreel_1.3.3_APKPure.apk
 └── books/
-    ├── 101.mjbz ... (1,726 SQLite .mjbz book databases)
+    ├── 101.mjbz ... (5,181 SQLite .mjbz book databases)
     └── Maktaba Jibreel Data Extract Software/
         ├── README.md
         ├── requirements.txt                                                 # PySide6 dependency for GUI
@@ -54,7 +55,6 @@ Maktaba-Jibreel-Andriod-Version-With-Books-and-info/
         ├── extract_mjbz_json.py                                             # Core Multi-Threaded Engine & CLI
         ├── bismillah.py                                                     # CLI Shortcut: Categorized HTML Export
         ├── copy only fatawa and fiqh files of pdf.py                        # CLI Shortcut: Fatawa/Fiqh PDF Copier
-        ├── metadata.json                                                    # Full Extracted Metadata & TOCs
         └── manifest.json                                                    # Dataset Summary & Book Index
 ```
 
@@ -74,12 +74,12 @@ python "books\Maktaba Jibreel Data Extract Software\bismillah Extract all maktab
 
 #### GUI Modules
 1. **Dashboard & Analytics**: KPI cards (`Books`, `Pages`, `Headings`, `Categories`, `PDFs`, `Text Content`), language/author/category breakdowns, and one-click quick actions.
-2. **Library Explorer & Reader**: Virtualized sortable table (`1,726+` books), multi-criteria filters, full `Information` inspector, collapsible hierarchical `Title` TOC, native RTL/LTR `Content` Page Reader with zoom & search highlighting, **Open Linked PDF**, and single-book `JSON`/`HTML`/`MD`/`TXT` export.
-3. **Category Tree Browser**: Interactive hierarchical tree of all `565` categories with subtree book counts and instant book filtering.
+2. **Library Explorer & Reader**: Virtualized sortable table (`5,181+` books), multi-criteria filters, full `Information` inspector, collapsible hierarchical `Title` TOC, native RTL/LTR `Content` Page Reader with zoom & search highlighting, **Open Linked PDF**, and single-book `JSON`/`HTML`/`MD`/`TXT` export.
+3. **Category Tree Browser**: Interactive hierarchical tree of all `721` categories with subtree book counts and instant book filtering.
 4. **Batch Exporter**: Generate `metadata.json`, `manifest.json`, `books.jsonl`, Excel-ready `books_summary.csv` & `toc_index.csv`, and full-book `Markdown (.md)` / `Plain Text (.txt)` folder trees.
 5. **HTML Folder Builder**: Export categorized `.html` TOC files with sanitized Windows-safe filenames, RTL styling, and clickable `../PDF/<file>.pdf#page=<n>` anchors.
 6. **PDF Manager**: Multi-keyword matching (`ANY`/`ALL`, `categories`/`title`/`author`/`all`), disk availability preview (`Found` vs `Missing on Disk` vs `No PDF Field`), and batch PDF copying with optional category subfolders.
-7. **Full-Text, Heading & Regex Search**: Instant search across `401,305` TOC headings or concurrent search across every book's `Content` table (with Regex & Case-Sensitive support); double-click hits to jump directly to the highlighted page.
+7. **Full-Text, Heading & Regex Search**: Instant search across `1,245,625` TOC headings or concurrent search across every book's `Content` table (with Regex & Case-Sensitive support); double-click hits to jump directly to the highlighted page.
 8. **Health Auditor & SQLite Inspector**: Detect missing PDFs, empty TOCs, PDF-only books without text, and duplicate titles/PDFs, plus run read-only `SELECT` SQL queries directly against any `.mjbz` database.
 9. **Activity Logs & Reference**: Live timestamped logs and built-in `.mjbz` schema/CLI reference.
 
@@ -138,10 +138,10 @@ python "books\Maktaba Jibreel Data Extract Software\extract_mjbz_json.py" --mode
 
 ## Pre-Generated JSON Outputs
 
-Ready-to-use JSON datasets are already included in [`books/Maktaba Jibreel Data Extract Software/`](books/Maktaba%20Jibreel%20Data%20Extract%20Software/):
-
-- **`manifest.json`**: High-level library index containing `dataset_name`, `total_books`, `total_indexed_headings`, sorted `categories`, and `books_manifest` (title, author, publisher, language, page count, PDF filename, category path, heading count).
-- **`metadata.json`**: Full per-book records including `table_of_contents` entries (`heading`, `page`, `pdf_anchor`) and `raw_information`.
+- **`manifest.json`**: Included directly in [`books/Maktaba Jibreel Data Extract Software/manifest.json`](books/Maktaba%20Jibreel%20Data%20Extract%20Software/manifest.json) (`2.87 MB`), containing `dataset_name`, `total_books`, `total_indexed_headings`, sorted `categories`, and `books_manifest`.
+- **`metadata.json`**: Full per-book records (`213.72 MB`) including `table_of_contents` and `raw_information`. Because `metadata.json` exceeds GitHub's `100 MB` file size limit, it is generated automatically on GitHub via [`.github/workflows/generate-metadata.yml`](.github/workflows/generate-metadata.yml) and published to:
+  - **[GitHub Releases (`dataset-latest`)](https://github.com/yasinULLAH/Maktaba-Jibreel-Andriod-Version-With-Books-and-info/releases/tag/dataset-latest)** (`metadata.json.zip` & `manifest.json`)
+  - **GitHub Actions Artifacts** on every workflow run (or run `extract_mjbz_json.py` locally to generate it in ~25 seconds).
 
 <details>
 <summary>Sample <code>metadata.json</code> Record</summary>

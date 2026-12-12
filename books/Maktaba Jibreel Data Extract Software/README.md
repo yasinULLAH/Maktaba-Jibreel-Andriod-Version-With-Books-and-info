@@ -14,8 +14,8 @@ Fast multi-threaded extraction suite (PySide6 GUI + Python CLI) for `.mjbz` SQLi
 | `copy only fatawa and fiqh files of pdf.py` | CLI shortcut to filter & copy matching PDFs (default: Fatawa/Fiqh) |
 | `requirements.txt` | GUI dependency (`PySide6>=6.5.0`) |
 | `settings.json` | Persistent GUI folder paths, thread count, theme & reader zoom settings |
-| `metadata.json` | Extracted full book details, ordered categories, and ordered TOCs (`1,726` books) |
-| `manifest.json` | Dataset summary, category list (`565`), and compact book manifest |
+| `metadata.json` | Generated locally or by GitHub Actions (`5,181` books, `213.72 MB` — published via Releases `dataset-latest`) |
+| `manifest.json` | Dataset summary, category list (`721`), and compact book manifest (`2.87 MB`) |
 
 ## GUI Application Features
 
@@ -30,12 +30,12 @@ python "books\Maktaba Jibreel Data Extract Software\bismillah Extract all maktab
 ```
 
 1. **Dashboard**: KPI summary cards, Top Categories / Authors / Languages breakdowns, and one-click Quick Actions.
-2. **Library & Reader**: Virtualized sortable table (`1,726+` books), multi-filter bar, full `Information` table, **Open Linked PDF**, collapsible hierarchical `Title` TOC tree, native RTL/LTR `Content` Page Reader with zoom & search highlighting, and single-book `JSON`/`HTML`/`MD`/`TXT` export.
-3. **Category Tree**: Interactive parent-child tree of all `565` categories with subtree book counts and double-click to inspect.
+2. **Library & Reader**: Virtualized sortable table (`5,181+` books), multi-filter bar, full `Information` table, **Open Linked PDF**, collapsible hierarchical `Title` TOC tree, native RTL/LTR `Content` Page Reader with zoom & search highlighting, and single-book `JSON`/`HTML`/`MD`/`TXT` export.
+3. **Category Tree**: Interactive parent-child tree of all `721` categories with subtree book counts and double-click to inspect.
 4. **Batch Exporter**: Generate `metadata.json`, `manifest.json`, `books.jsonl`, `books_summary.csv`, `toc_index.csv`, and full-book `Markdown (.md)` / `Plain Text (.txt)` folder trees.
 5. **HTML Builder**: Categorized nested or flat `.html` TOC pages with sanitized Windows filenames and clickable `#page=` PDF anchors.
 6. **PDF Manager**: Keyword matcher (`ANY`/`ALL`, `categories`/`title`/`author`/`all`), disk status preview (`Found`, `Missing on Disk`, `No PDF Field`), and batch copy with category organization.
-7. **Full-Text Search**: Instant search across `401,305` TOC headings or concurrent full-text `Content` search with **Regex** and **Case-Sensitive** options; double-click results to jump to the highlighted page.
+7. **Full-Text Search**: Instant search across `1,245,625` TOC headings or concurrent full-text `Content` search with **Regex** and **Case-Sensitive** options; double-click results to jump to the highlighted page.
 8. **Audit & SQLite**: Health & Integrity Auditor (missing PDFs, empty TOCs, books without text, duplicates, CSV/JSON export) and read-only SQLite Inspector (`SELECT` query runner).
 9. **Logs & Reference**: Timestamped activity log (`Clear`/`Save`), Light/Dark theme toggle, and `.mjbz` schema/CLI reference.
 
