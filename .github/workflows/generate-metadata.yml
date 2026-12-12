@@ -51,6 +51,19 @@ jobs:
           python "books/Maktaba Jibreel Data Extract Software/extract_mjbz_json.py" $ARGS
           ls -lh "books/Maktaba Jibreel Data Extract Software/metadata.json" "books/Maktaba Jibreel Data Extract Software/manifest.json"
 
+      - name: Commit and push JSON files via Git LFS
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git lfs install
+          git add "books/Maktaba Jibreel Data Extract Software/metadata.json" "books/Maktaba Jibreel Data Extract Software/manifest.json"
+          if git diff --cached --quiet; then
+            echo "No JSON changes to commit."
+          else
+            git commit -m "Update metadata.json (LFS) and manifest.json [skip ci]"
+            git push origin HEAD:main
+          fi
+
       - name: Package metadata.json.zip
         run: |
           python -c '

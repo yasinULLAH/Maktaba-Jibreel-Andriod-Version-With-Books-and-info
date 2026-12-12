@@ -55,6 +55,7 @@ Maktaba-Jibreel-Andriod-Version-With-Books-and-info/
         ├── extract_mjbz_json.py                                             # Core Multi-Threaded Engine & CLI
         ├── bismillah.py                                                     # CLI Shortcut: Categorized HTML Export
         ├── copy only fatawa and fiqh files of pdf.py                        # CLI Shortcut: Fatawa/Fiqh PDF Copier
+        ├── metadata.json                                                    # Full Extracted Metadata & TOCs (Git LFS)
         └── manifest.json                                                    # Dataset Summary & Book Index
 ```
 
@@ -138,8 +139,8 @@ python "books\Maktaba Jibreel Data Extract Software\extract_mjbz_json.py" --mode
 
 ## Pre-Generated JSON Outputs
 
-- **`manifest.json`**: Included directly in [`books/Maktaba Jibreel Data Extract Software/manifest.json`](books/Maktaba%20Jibreel%20Data%20Extract%20Software/manifest.json) (`2.87 MB`), containing `dataset_name`, `total_books`, `total_indexed_headings`, sorted `categories`, and `books_manifest`.
-- **`metadata.json`**: Full per-book records (`213.72 MB`) including `table_of_contents` and `raw_information`. Because `metadata.json` exceeds GitHub's `100 MB` file size limit, it is generated automatically on GitHub via [`.github/workflows/generate-metadata.yml`](.github/workflows/generate-metadata.yml) and published to:
+- **`manifest.json`**: Included directly in [`books/Maktaba Jibreel Data Extract Software/manifest.json`](books/Maktaba%20Jibreel%20Data%20Extract%20Software/manifest.json) (`2.81 MB`), containing `dataset_name`, `total_books`, `total_indexed_headings`, sorted `categories`, and `books_manifest`.
+- **`metadata.json`**: Full per-book records (`213.72 MB`) including `table_of_contents` and `raw_information`. Generated automatically on GitHub via [`.github/workflows/generate-metadata.yml`](.github/workflows/generate-metadata.yml), committed directly to [`books/Maktaba Jibreel Data Extract Software/metadata.json`](books/Maktaba%20Jibreel%20Data%20Extract%20Software/metadata.json) using **Git LFS**, and also published as `metadata.json.zip` (`23.20 MB`) in:
   - **[GitHub Releases (`dataset-latest`)](https://github.com/yasinULLAH/Maktaba-Jibreel-Andriod-Version-With-Books-and-info/releases/tag/dataset-latest)** (`metadata.json.zip` & `manifest.json`)
   - **GitHub Actions Artifacts** on every workflow run (or run `extract_mjbz_json.py` locally to generate it in ~25 seconds).
 
