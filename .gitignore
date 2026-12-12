@@ -2,3 +2,5 @@ __pycache__/
 *.py[cod]
 *$py.class
 books/Maktaba Jibreel Data Extract Software/settings.json
+books/Maktaba Jibreel Data Extract Software/metadata.json
+books/Maktaba Jibreel Data Extract Software/metadata.json.zip
