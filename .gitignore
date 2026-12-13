@@ -4,3 +4,4 @@ __pycache__/
 books/Maktaba Jibreel Data Extract Software/settings.json
 books/Maktaba Jibreel Data Extract Software/metadata.json.zip
 dist/settings.json
+/settings.json

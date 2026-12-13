@@ -45,8 +45,9 @@ Maktaba-Jibreel-Andriod-Version-With-Books-and-info/
 ├── .github/workflows/generate-metadata.yml
 ├── README.md
 ├── Maktaba+Jibreel_1.3.3_APKPure.apk
+├── MaktabaJibreelExtract.exe                                            # Standalone Windows GUI (Git LFS, easy access)
 ├── dist/
-│   └── MaktabaJibreelExtract.exe                                         # Standalone Windows GUI (Git LFS)
+│   └── MaktabaJibreelExtract.exe                                        # Same build (Git LFS)
 └── books/
     ├── 101.mjbz ... (5,181 SQLite .mjbz book databases)
     └── Maktaba Jibreel Data Extract Software/
@@ -73,7 +74,7 @@ Located in [`books/Maktaba Jibreel Data Extract Software/`](books/Maktaba%20Jibr
 
 ### 0. Standalone Windows Executable
 
-No Python installation needed — download [`dist/MaktabaJibreelExtract.exe`](dist/MaktabaJibreelExtract.exe) (`~51 MB`, Git LFS), double-click, and browse to your `books` folder. If SmartScreen appears, choose **More info → Run anyway**. `settings.json` is stored next to the EXE. Self-check: `MaktabaJibreelExtract.exe --selftest`.
+No Python installation needed — download **[`MaktabaJibreelExtract.exe`](MaktabaJibreelExtract.exe)** from the repository root (also mirrored at [`dist/MaktabaJibreelExtract.exe`](dist/MaktabaJibreelExtract.exe)), double-click, and browse to your `books` folder. Both copies are the same `~51 MB` build (Git LFS). If SmartScreen appears, choose **More info → Run anyway**. `settings.json` is stored next to the EXE. Self-check: `MaktabaJibreelExtract.exe --selftest`.
 
 ### 1. Desktop GUI Application
 
@@ -221,7 +222,7 @@ Each `.mjbz` file is a standalone SQLite 3 database containing four core tables:
    ```powershell
    python "books\Maktaba Jibreel Data Extract Software\bismillah Extract all maktaba jibreel data into Folder file.py"
    ```
-   …or skip Python entirely and run the prebuilt standalone executable:
+   …or skip Python entirely and run the prebuilt standalone executable (repo root, mirrored in `dist/`):
    ```powershell
-   .\dist\MaktabaJibreelExtract.exe
+   .\MaktabaJibreelExtract.exe
    ```
