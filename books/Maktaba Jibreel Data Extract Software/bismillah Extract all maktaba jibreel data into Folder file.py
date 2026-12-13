@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -35,6 +36,7 @@ from extract_mjbz_json import (
     sanitize_filename,
     search_content_across_books,
 )
+import mj_export_core as mjx
 
 
 SETTINGS_PATH = os.path.join(SCRIPT_DIR, 'settings.json')
@@ -175,7 +177,7 @@ QPushButton#DangerBtn:disabled {
     background-color: #e2e8f0;
     color: #94a3b8;
 }
-QTableView, QTreeWidget, QTableWidget {
+QTableView, QTreeWidget, QTableWidget, QListWidget {
     background-color: #ffffff;
     alternate-background-color: #f8fafc;
     color: #0f172a;
@@ -185,10 +187,10 @@ QTableView, QTreeWidget, QTableWidget {
     selection-background-color: #ccfbf1;
     selection-color: #0f172a;
 }
-QTableView::item, QTreeWidget::item, QTableWidget::item {
+QTableView::item, QTreeWidget::item, QTableWidget::item, QListWidget::item {
     color: #0f172a;
 }
-QTableView::item:selected, QTreeWidget::item:selected, QTableWidget::item:selected {
+QTableView::item:selected, QTreeWidget::item:selected, QTableWidget::item:selected, QListWidget::item:selected {
     background-color: #ccfbf1;
     color: #0f172a;
 }
@@ -402,7 +404,7 @@ QPushButton#DangerBtn:disabled {
     background-color: #1e293b;
     color: #475569;
 }
-QTableView, QTreeWidget, QTableWidget {
+QTableView, QTreeWidget, QTableWidget, QListWidget {
     background-color: #0f172a;
     alternate-background-color: #131c31;
     color: #e2e8f0;
@@ -412,10 +414,10 @@ QTableView, QTreeWidget, QTableWidget {
     selection-background-color: #115e59;
     selection-color: #ffffff;
 }
-QTableView::item, QTreeWidget::item, QTableWidget::item {
+QTableView::item, QTreeWidget::item, QTableWidget::item, QListWidget::item {
     color: #e2e8f0;
 }
-QTableView::item:selected, QTreeWidget::item:selected, QTableWidget::item:selected {
+QTableView::item:selected, QTreeWidget::item:selected, QTableWidget::item:selected, QListWidget::item:selected {
     background-color: #115e59;
     color: #ffffff;
 }
@@ -615,6 +617,166 @@ class BookTableModel(QtCore.QAbstractTableModel):
         self.layoutChanged.emit()
 
 
+class BookPickerDialog(QtWidgets.QDialog):
+    """Searchable checklist used to pick exactly which books get exported."""
+
+    def __init__(self, books, selected_ids=None, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle('Choose Books to Export')
+        self.resize(980, 720)
+        self.setModal(True)
+        self._books = list(books)
+        selected_ids = set(selected_ids or ())
+
+        lay = QtWidgets.QVBoxLayout(self)
+        lay.setSpacing(8)
+
+        bar = QtWidgets.QHBoxLayout()
+        self.ed_search = QtWidgets.QLineEdit()
+        self.ed_search.setPlaceholderText('Search by ID, title, author, publisher, category or PDF...')
+        self.ed_search.textChanged.connect(self._apply_filter)
+
+        self.cmb_cat = QtWidgets.QComboBox()
+        self.cmb_cat.setMinimumWidth(180)
+        self.cmb_lang = QtWidgets.QComboBox()
+        self.cmb_pdf = QtWidgets.QComboBox()
+        self.cmb_pdf.addItems(['PDF: All', 'Has PDF', 'No PDF'])
+        self.cmb_text = QtWidgets.QComboBox()
+        self.cmb_text.addItems(['Text: All', 'Has Text', 'No Text'])
+        for cmb in (self.cmb_cat, self.cmb_lang, self.cmb_pdf, self.cmb_text):
+            cmb.currentIndexChanged.connect(self._apply_filter)
+
+        cats = sorted({c for b in self._books for c in b.get('categories', [])})
+        langs = sorted({(b.get('language') or '').strip() for b in self._books if (b.get('language') or '').strip()})
+        self.cmb_cat.addItems(['All Categories', *cats])
+        self.cmb_lang.addItems(['All Languages', *langs])
+
+        bar.addWidget(self.ed_search, 2)
+        bar.addWidget(self.cmb_cat, 1)
+        bar.addWidget(self.cmb_lang)
+        bar.addWidget(self.cmb_pdf)
+        bar.addWidget(self.cmb_text)
+        lay.addLayout(bar)
+
+        self.lst_books = QtWidgets.QListWidget()
+        self.lst_books.setAlternatingRowColors(True)
+        self.lst_books.setUniformItemSizes(True)
+        self.lst_books.itemChanged.connect(self._refresh_count)
+        lay.addWidget(self.lst_books, 1)
+
+        for book in self._books:
+            bid = str(book.get('book_id', ''))
+            title = book.get('book_title', '') or '(untitled)'
+            text = f"{bid}  |  {title}  |  {book.get('author', '')}  |  {book.get('category_path', '')}"
+            item = QtWidgets.QListWidgetItem(text)
+            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
+            item.setCheckState(Qt.Checked if bid in selected_ids else Qt.Unchecked)
+            item.setData(Qt.UserRole, bid)
+            item.setData(Qt.UserRole + 1, ' '.join([
+                bid, title, book.get('author', ''), book.get('publisher', ''),
+                book.get('category_path', ''), book.get('pdf_filename', ''),
+            ]).lower())
+            item.setData(Qt.UserRole + 2, bool(book.get('has_text')))
+            item.setData(Qt.UserRole + 3, bool((book.get('pdf_filename') or '').strip()))
+            item.setData(Qt.UserRole + 4, (book.get('language') or '').strip())
+            item.setData(Qt.UserRole + 5, set(book.get('categories', []) or []))
+            self.lst_books.addItem(item)
+
+        btns = QtWidgets.QHBoxLayout()
+        for label, handler in [
+            ('Check All', lambda: self._set_visible_checks(Qt.Checked)),
+            ('Uncheck All', lambda: self._set_visible_checks(Qt.Unchecked)),
+            ('Invert Visible', self._invert_visible),
+        ]:
+            b = QtWidgets.QPushButton(label)
+            b.clicked.connect(handler)
+            btns.addWidget(b)
+        btns.addStretch(1)
+        self.lbl_count = QtWidgets.QLabel('0 of 0 selected')
+        btns.addWidget(self.lbl_count)
+        lay.addLayout(btns)
+
+        std = QtWidgets.QDialogButtonBox(
+            QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
+        )
+        std.accepted.connect(self.accept)
+        std.rejected.connect(self.reject)
+        lay.addWidget(std)
+
+        self._refresh_count()
+
+    def _apply_filter(self):
+        if not hasattr(self, 'lst_books'):
+            return
+        query = self.ed_search.text().strip().lower()
+        cat = self.cmb_cat.currentText()
+        lang = self.cmb_lang.currentText()
+        pdf_mode = self.cmb_pdf.currentText()
+        txt_mode = self.cmb_text.currentText()
+        self.lst_books.setUpdatesEnabled(False)
+        try:
+            for row in range(self.lst_books.count()):
+                item = self.lst_books.item(row)
+                visible = True
+                if query and query not in item.data(Qt.UserRole + 1):
+                    visible = False
+                if visible and cat != 'All Categories' and cat not in item.data(Qt.UserRole + 5):
+                    visible = False
+                if visible and lang != 'All Languages' and item.data(Qt.UserRole + 4) != lang:
+                    visible = False
+                if visible and pdf_mode == 'Has PDF' and not item.data(Qt.UserRole + 3):
+                    visible = False
+                if visible and pdf_mode == 'No PDF' and item.data(Qt.UserRole + 3):
+                    visible = False
+                if visible and txt_mode == 'Has Text' and not item.data(Qt.UserRole + 2):
+                    visible = False
+                if visible and txt_mode == 'No Text' and item.data(Qt.UserRole + 2):
+                    visible = False
+                item.setHidden(not visible)
+        finally:
+            self.lst_books.setUpdatesEnabled(True)
+        self._refresh_count()
+
+    def _set_visible_checks(self, state):
+        self.lst_books.blockSignals(True)
+        try:
+            for row in range(self.lst_books.count()):
+                item = self.lst_books.item(row)
+                if not item.isHidden():
+                    item.setCheckState(state)
+        finally:
+            self.lst_books.blockSignals(False)
+        self._refresh_count()
+
+    def _invert_visible(self):
+        self.lst_books.blockSignals(True)
+        try:
+            for row in range(self.lst_books.count()):
+                item = self.lst_books.item(row)
+                if not item.isHidden():
+                    item.setCheckState(
+                        Qt.Unchecked if item.checkState() == Qt.Checked else Qt.Checked
+                    )
+        finally:
+            self.lst_books.blockSignals(False)
+        self._refresh_count()
+
+    def _refresh_count(self, *_args):
+        total = self.lst_books.count()
+        checked = sum(
+            1 for row in range(total) if self.lst_books.item(row).checkState() == Qt.Checked
+        )
+        visible = sum(1 for row in range(total) if not self.lst_books.item(row).isHidden())
+        self.lbl_count.setText(f'{checked:,} of {total:,} selected | {visible:,} visible')
+
+    def selected_ids(self):
+        return {
+            self.lst_books.item(row).data(Qt.UserRole)
+            for row in range(self.lst_books.count())
+            if self.lst_books.item(row).checkState() == Qt.Checked
+        }
+
+
 def make_kpi_card(title, initial='0'):
     card = QtWidgets.QFrame()
     card.setObjectName('Card')
@@ -647,6 +809,7 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         self.pdf_preview_rows = []
         self.audit_issues = []
         self.pending_highlight = ''
+        self.ce_selected_ids = set()
 
         self.cancel_event = threading.Event()
         self.active_runner = None
@@ -669,9 +832,26 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         ]
         return next((p for p in candidates if os.path.isdir(p)), candidates[0])
 
+    def _default_input_dir(self):
+        """Find a sensible .mjbz library folder (works for the standalone .exe too)."""
+        candidates = [
+            SCRIPT_DIR,
+            os.path.join(SCRIPT_DIR, 'books'),
+            DEFAULT_MJBZ_DIR,
+            os.path.join(DEFAULT_MJBZ_DIR, 'books'),
+        ]
+        for candidate in candidates:
+            try:
+                for entry in os.scandir(candidate):
+                    if entry.is_file() and entry.name.endswith('.mjbz'):
+                        return candidate
+            except OSError:
+                continue
+        return DEFAULT_MJBZ_DIR
+
     def _load_settings(self):
         self.settings = {
-            'input_dir': DEFAULT_MJBZ_DIR,
+            'input_dir': self._default_input_dir(),
             'output_dir': DEFAULT_OUTPUT_DIR,
             'pdf_dir': self._default_pdf_dir(),
             'workers': min(32, (os.cpu_count() or 4) * 2),
@@ -744,6 +924,7 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
             'Library & Reader',
             'Category Tree',
             'Batch Exporter',
+            'Custom Export',
             'HTML Builder',
             'PDF Manager',
             'Full-Text Search',
@@ -830,6 +1011,7 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         self.stack.addWidget(self._build_page_explorer())
         self.stack.addWidget(self._build_page_categories())
         self.stack.addWidget(self._build_page_batch())
+        self.stack.addWidget(self._build_page_custom_export())
         self.stack.addWidget(self._build_page_html())
         self.stack.addWidget(self._build_page_pdf())
         self.stack.addWidget(self._build_page_search())
@@ -874,6 +1056,7 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         actions = [
             ('Export JSON Bundle (metadata + manifest)', self._quick_export_json),
             ('Export Excel CSVs', self._quick_export_csv),
+            ('Custom Export (choose books & formats)', lambda: self._switch_page(4)),
             ('Open Library Explorer', lambda: self._switch_page(1)),
             ('Run Health Audit', self._quick_audit),
             ('Open Output Folder', self._open_output_folder),
@@ -931,6 +1114,9 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
 
         btn_reset = QtWidgets.QPushButton('Reset')
         btn_reset.clicked.connect(self._reset_explorer_filters)
+        btn_export_sel = QtWidgets.QPushButton('Export Selected...')
+        btn_export_sel.setToolTip('Send the highlighted books (Ctrl+click / Shift+click for many) to the Custom Export screen')
+        btn_export_sel.clicked.connect(self._export_selected_books)
         self.lbl_explorer_count = QtWidgets.QLabel('0 books')
 
         flt.addWidget(self.ed_filter_text, 2)
@@ -938,6 +1124,7 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         flt.addWidget(self.cmb_filter_lang)
         flt.addWidget(self.cmb_filter_pdf)
         flt.addWidget(self.cmb_filter_text)
+        flt.addWidget(btn_export_sel)
         flt.addWidget(btn_reset)
         flt.addWidget(self.lbl_explorer_count)
         lay.addLayout(flt)
@@ -950,7 +1137,7 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         self.tbl_books.setSortingEnabled(True)
         self.tbl_books.setAlternatingRowColors(True)
         self.tbl_books.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
-        self.tbl_books.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
+        self.tbl_books.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
         self.tbl_books.verticalHeader().setVisible(False)
         self.tbl_books.selectionModel().selectionChanged.connect(self._on_book_table_selected)
         hdr = self.tbl_books.horizontalHeader()
@@ -1120,6 +1307,378 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         lay.addWidget(btn_run, 0, Qt.AlignLeft)
         lay.addStretch(1)
         return page
+
+    def _build_page_custom_export(self):
+        page = QtWidgets.QWidget()
+        outer = QtWidgets.QVBoxLayout(page)
+        outer.setSpacing(8)
+
+        header = QtWidgets.QLabel(
+            'Build your own export: choose the exact books, the exact data sections/fields, and one or '
+            'more output formats. Missing optional dependencies are detected automatically.'
+        )
+        header.setWordWrap(True)
+        outer.addWidget(header)
+
+        split = QtWidgets.QSplitter(Qt.Horizontal)
+
+        # ------------------------------------------------------------------
+        # Left column: books + data selection
+        # ------------------------------------------------------------------
+        left = QtWidgets.QWidget()
+        l_lay = QtWidgets.QVBoxLayout(left)
+        l_lay.setContentsMargins(0, 0, 0, 0)
+        l_lay.setSpacing(10)
+
+        grp_books = QtWidgets.QGroupBox('1. Choose Which Books to Extract')
+        b_lay = QtWidgets.QVBoxLayout(grp_books)
+        self.rb_ce_all = QtWidgets.QRadioButton('All books in the loaded library')
+        self.rb_ce_filtered = QtWidgets.QRadioButton('Only books matching the current Library & Reader filters')
+        self.rb_ce_selected = QtWidgets.QRadioButton('Only the books I pick manually')
+        self.rb_ce_all.setChecked(True)
+        for rb in (self.rb_ce_all, self.rb_ce_filtered, self.rb_ce_selected):
+            rb.toggled.connect(self._ce_update_summary)
+            b_lay.addWidget(rb)
+
+        pick_row = QtWidgets.QHBoxLayout()
+        self.btn_ce_choose = QtWidgets.QPushButton('Choose Books...')
+        self.btn_ce_choose.clicked.connect(self._ce_choose_books)
+        self.lbl_ce_selected = QtWidgets.QLabel('0 manually selected')
+        pick_row.addWidget(self.btn_ce_choose)
+        pick_row.addWidget(self.lbl_ce_selected)
+        pick_row.addStretch(1)
+        b_lay.addLayout(pick_row)
+
+        self.lbl_ce_summary = QtWidgets.QLabel('')
+        self.lbl_ce_summary.setWordWrap(True)
+        b_lay.addWidget(self.lbl_ce_summary)
+        l_lay.addWidget(grp_books)
+
+        grp_data = QtWidgets.QGroupBox('2. Choose Which Data to Extract')
+        d_lay = QtWidgets.QVBoxLayout(grp_data)
+        self.ce_section_checks = {}
+        for key, label, default in mjx.SECTIONS:
+            chk = QtWidgets.QCheckBox(label)
+            chk.setChecked(default)
+            chk.toggled.connect(self._ce_update_summary)
+            self.ce_section_checks[key] = chk
+            d_lay.addWidget(chk)
+
+        d_lay.addWidget(QtWidgets.QLabel('Metadata fields (used by JSON / CSV / Excel / SQLite / XML / YAML / Parquet):'))
+        self.ce_field_list = QtWidgets.QListWidget()
+        self.ce_field_list.setMaximumHeight(210)
+        self.ce_field_list.setAlternatingRowColors(True)
+        for key, label, default in mjx.FIELD_DEFS:
+            item = QtWidgets.QListWidgetItem(f'{label}   ({key})')
+            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
+            item.setCheckState(Qt.Checked if default else Qt.Unchecked)
+            item.setData(Qt.UserRole, key)
+            self.ce_field_list.addItem(item)
+        d_lay.addWidget(self.ce_field_list)
+
+        f_btns = QtWidgets.QHBoxLayout()
+        for label, mode in [('Select All', 'all'), ('Defaults', 'default'), ('None', 'none')]:
+            b = QtWidgets.QPushButton(label)
+            b.clicked.connect(lambda _=False, m=mode: self._ce_set_fields(m))
+            f_btns.addWidget(b)
+        f_btns.addStretch(1)
+        d_lay.addLayout(f_btns)
+
+        self.chk_ce_internal = QtWidgets.QCheckBox(
+            'Include internal fields (file path, has_text, TOC TitleIDs, plain text layer)'
+        )
+        d_lay.addWidget(self.chk_ce_internal)
+        l_lay.addWidget(grp_data)
+        l_lay.addStretch(1)
+
+        # ------------------------------------------------------------------
+        # Right column: formats + options + run
+        # ------------------------------------------------------------------
+        right = QtWidgets.QWidget()
+        r_lay = QtWidgets.QVBoxLayout(right)
+        r_lay.setContentsMargins(0, 0, 0, 0)
+        r_lay.setSpacing(10)
+
+        grp_fmt = QtWidgets.QGroupBox('3. Choose Output Format(s)')
+        fmt_lay = QtWidgets.QVBoxLayout(grp_fmt)
+        self.ce_format_list = QtWidgets.QListWidget()
+        self.ce_format_list.setAlternatingRowColors(True)
+        for fid, label, ext, _dep, desc in mjx.FORMATS:
+            missing = mjx.missing_dependency(fid)
+            item = QtWidgets.QListWidgetItem(f'{label}   (.{ext})')
+            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
+            item.setCheckState(Qt.Checked if fid in ('json', 'csv') else Qt.Unchecked)
+            item.setData(Qt.UserRole, fid)
+            tip = desc
+            if missing:
+                tip += f'\n\nNot available: install "{missing}" (pip install {missing})'
+                item.setForeground(QtGui.QBrush(QtGui.QColor('#b91c1c')))
+            else:
+                tip += '\n\nReady to use.'
+            item.setToolTip(tip)
+            self.ce_format_list.addItem(item)
+        r_lay.addWidget(self.ce_format_list)
+
+        fmt_btns = QtWidgets.QHBoxLayout()
+        for label, mode in [('All Available', 'all'), ('Core (JSON+CSV)', 'core'), ('None', 'none')]:
+            b = QtWidgets.QPushButton(label)
+            b.clicked.connect(lambda _=False, m=mode: self._ce_set_formats(m))
+            fmt_btns.addWidget(b)
+        fmt_btns.addStretch(1)
+        r_lay.addLayout(fmt_btns)
+
+        grp_opt = QtWidgets.QGroupBox('4. Output Options')
+        grid = QtWidgets.QGridLayout(grp_opt)
+        self.ed_ce_subdir = QtWidgets.QLineEdit('mj_export')
+        self.ed_ce_subdir.textChanged.connect(self._ce_update_output_label)
+        self.chk_ce_per_book = QtWidgets.QCheckBox('One file per book (JSON / HTML)')
+        self.chk_ce_compact = QtWidgets.QCheckBox('Compact / minified JSON')
+        self.chk_ce_nested = QtWidgets.QCheckBox('Nest MD / TXT folders by category')
+        self.chk_ce_nested.setChecked(True)
+        self.chk_ce_overwrite = QtWidgets.QCheckBox('Overwrite existing output files')
+        self.chk_ce_overwrite.setChecked(True)
+
+        grid.addWidget(QtWidgets.QLabel('Subfolder inside Output Folder:'), 0, 0)
+        grid.addWidget(self.ed_ce_subdir, 0, 1)
+        grid.addWidget(self.chk_ce_per_book, 1, 0, 1, 2)
+        grid.addWidget(self.chk_ce_compact, 2, 0, 1, 2)
+        grid.addWidget(self.chk_ce_nested, 3, 0, 1, 2)
+        grid.addWidget(self.chk_ce_overwrite, 4, 0, 1, 2)
+        grid.setColumnStretch(1, 1)
+        r_lay.addWidget(grp_opt)
+
+        self.btn_ce_run = QtWidgets.QPushButton('Run Custom Export')
+        self.btn_ce_run.setObjectName('PrimaryBtn')
+        self.btn_ce_run.clicked.connect(self.start_custom_export)
+        self.btn_ce_open = QtWidgets.QPushButton('Open Output Folder')
+        self.btn_ce_open.clicked.connect(self._ce_open_output)
+        run_row = QtWidgets.QHBoxLayout()
+        run_row.addWidget(self.btn_ce_run)
+        run_row.addWidget(self.btn_ce_open)
+        run_row.addStretch(1)
+        r_lay.addLayout(run_row)
+
+        self.lbl_ce_output = QtWidgets.QLabel('')
+        self.lbl_ce_output.setWordWrap(True)
+        r_lay.addWidget(self.lbl_ce_output)
+        r_lay.addStretch(1)
+
+        split.addWidget(left)
+        split.addWidget(right)
+        split.setSizes([700, 720])
+        outer.addWidget(split, 1)
+
+        self.ed_output_dir.textChanged.connect(self._ce_update_output_label)
+        self._ce_update_summary()
+        return page
+
+    # ------------------------------------------------------------------
+    # Custom Export helpers
+    # ------------------------------------------------------------------
+    def _ce_checked_fields(self):
+        return {
+            self.ce_field_list.item(row).data(Qt.UserRole)
+            for row in range(self.ce_field_list.count())
+            if self.ce_field_list.item(row).checkState() == Qt.Checked
+        }
+
+    def _ce_set_fields(self, mode):
+        for row in range(self.ce_field_list.count()):
+            item = self.ce_field_list.item(row)
+            key = item.data(Qt.UserRole)
+            if mode == 'all':
+                item.setCheckState(Qt.Checked)
+            elif mode == 'none':
+                item.setCheckState(Qt.Unchecked)
+            else:
+                default = dict((k, d) for k, _l, d in mjx.FIELD_DEFS)[key]
+                item.setCheckState(Qt.Checked if default else Qt.Unchecked)
+
+    def _ce_set_formats(self, mode):
+        for row in range(self.ce_format_list.count()):
+            item = self.ce_format_list.item(row)
+            fid = item.data(Qt.UserRole)
+            if mode == 'all':
+                item.setCheckState(Qt.Unchecked if mjx.missing_dependency(fid) else Qt.Checked)
+            elif mode == 'core':
+                item.setCheckState(Qt.Checked if fid in ('json', 'csv') else Qt.Unchecked)
+            else:
+                item.setCheckState(Qt.Unchecked)
+
+    def _ce_checked_formats(self):
+        found = []
+        for row in range(self.ce_format_list.count()):
+            item = self.ce_format_list.item(row)
+            if item.checkState() == Qt.Checked:
+                found.append(item.data(Qt.UserRole))
+        return found
+
+    def _ce_books(self):
+        if self.rb_ce_filtered.isChecked():
+            return list(self.filtered_books)
+        if self.rb_ce_selected.isChecked():
+            return [b for b in self.books if b.get('book_id') in self.ce_selected_ids]
+        return list(self.books)
+
+    def _ce_update_output_label(self, *_args):
+        if not hasattr(self, 'lbl_ce_output'):
+            return
+        base = self.ed_output_dir.text().strip() or SCRIPT_DIR
+        sub = self.ed_ce_subdir.text().strip()
+        target = os.path.join(base, sub) if sub else base
+        self.lbl_ce_output.setText(f'Output folder: {target}')
+
+    def _ce_update_summary(self, *_args):
+        if not hasattr(self, 'lbl_ce_summary'):
+            return
+        books = self._ce_books()
+        if self.rb_ce_filtered.isChecked():
+            scope = 'current Library filters'
+        elif self.rb_ce_selected.isChecked():
+            scope = 'manual selection'
+        else:
+            scope = 'whole library'
+        self.lbl_ce_summary.setText(f'Scope: {scope} \u2192 {len(books):,} book(s) will be exported.')
+        self.lbl_ce_selected.setText(f'{len(self.ce_selected_ids):,} manually selected')
+        if hasattr(self, 'ce_field_list'):
+            self.ce_field_list.setEnabled(self.ce_section_checks['information'].isChecked())
+        self._ce_update_output_label()
+
+    def _ce_choose_books(self):
+        if not self.books:
+            QtWidgets.QMessageBox.information(self, 'No Library Loaded', 'Scan a .mjbz library first.')
+            return
+        dlg = BookPickerDialog(self.books, self.ce_selected_ids, self)
+        if dlg.exec() == QtWidgets.QDialog.Accepted:
+            self.ce_selected_ids = dlg.selected_ids()
+            if self.ce_selected_ids:
+                self.rb_ce_selected.setChecked(True)
+            self._ce_update_summary()
+            self._log(f'Custom Export: {len(self.ce_selected_ids):,} book(s) checked in the book picker.')
+
+    def _ce_open_output(self):
+        base = self.ed_output_dir.text().strip() or SCRIPT_DIR
+        sub = self.ed_ce_subdir.text().strip()
+        target = os.path.join(base, sub) if sub else base
+        os.makedirs(target, exist_ok=True)
+        self._open_path(target)
+
+    def _export_selected_books(self):
+        indexes = self.tbl_books.selectionModel().selectedRows()
+        ids = set()
+        for index in indexes:
+            book = self.book_model.book_at(index.row())
+            if book:
+                ids.add(book.get('book_id'))
+        if not ids:
+            QtWidgets.QMessageBox.information(
+                self, 'Nothing Selected',
+                'Select one or more books in the table (Ctrl+click / Shift+click) first.'
+            )
+            return
+        self.ce_selected_ids = ids
+        self.rb_ce_selected.setChecked(True)
+        self._ce_update_summary()
+        self._switch_page(4)
+        self._log(f'Custom Export staged with {len(ids):,} book(s) from the Library table selection.')
+
+    def start_custom_export(self):
+        if not self.books:
+            QtWidgets.QMessageBox.information(self, 'No Library Loaded', 'Scan a .mjbz library first.')
+            return
+        books = self._ce_books()
+        if not books:
+            QtWidgets.QMessageBox.warning(
+                self, 'No Books', 'The current scope contains no books. Pick another scope or choose books.'
+            )
+            return
+
+        sections = {k for k, chk in self.ce_section_checks.items() if chk.isChecked()}
+        if not sections:
+            QtWidgets.QMessageBox.warning(self, 'No Data Selected', 'Select at least one data section to extract.')
+            return
+
+        fields = self._ce_checked_fields()
+        if 'information' in sections and not fields:
+            QtWidgets.QMessageBox.warning(
+                self, 'No Fields Selected', 'Pick at least one metadata field (or uncheck the Information section).'
+            )
+            return
+
+        formats = self._ce_checked_formats()
+        if not formats:
+            QtWidgets.QMessageBox.warning(self, 'No Format Selected', 'Select at least one output format.')
+            return
+
+        unavailable = [(f, mjx.missing_dependency(f)) for f in formats if mjx.missing_dependency(f)]
+        usable = [f for f in formats if f not in {u[0] for u in unavailable}]
+        if not usable:
+            detail = ', '.join(f'{f.upper()} needs {dep}' for f, dep in unavailable)
+            QtWidgets.QMessageBox.warning(
+                self, 'Dependencies Missing',
+                f'None of the selected formats can run yet.\n\n{detail}\n\n'
+                f'Install them with: pip install ' + ' '.join(sorted({dep for _f, dep in unavailable}))
+            )
+            return
+        if unavailable:
+            detail = '\n'.join(f'- {f.upper()} needs "{dep}" (pip install {dep})' for f, dep in unavailable)
+            answer = QtWidgets.QMessageBox.question(
+                self, 'Some Formats Unavailable',
+                f'These selected formats will be skipped because a package is missing:\n\n{detail}\n\n'
+                f'Continue with the remaining {len(usable)} format(s)?',
+                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
+            )
+            if answer != QtWidgets.QMessageBox.Yes:
+                return
+            formats = usable
+
+        opts = mjx.ExportOptions(
+            output_dir=self.ed_output_dir.text().strip() or SCRIPT_DIR,
+            subfolder=self.ed_ce_subdir.text().strip(),
+            sections=sections,
+            fields=fields,
+            formats=set(formats),
+            include_internal=self.chk_ce_internal.isChecked(),
+            one_file_per_book=self.chk_ce_per_book.isChecked(),
+            compact=self.chk_ce_compact.isChecked(),
+            nested_folders=self.chk_ce_nested.isChecked(),
+            overwrite=self.chk_ce_overwrite.isChecked(),
+        )
+        snapshot = list(books)
+
+        def job(emit_prog):
+            return mjx.run_export(
+                snapshot, opts, progress_cb=emit_prog, cancel_event=self.cancel_event
+            )
+
+        self._save_settings()
+        self._run_task('Custom Export', job, self._on_custom_export_done)
+
+    def _on_custom_export_done(self, summary):
+        files = summary.get('files', [])
+        names = [os.path.basename(p.rstrip('\\/')) or p for p in files]
+        lines = [
+            f"{summary['books']:,} book(s) exported in {summary['elapsed']:.2f}s",
+            f"Output: {summary['output_dir']}",
+        ]
+        if names:
+            preview = ', '.join(names[:12])
+            if len(names) > 12:
+                preview += f' (+{len(names) - 12} more)'
+            lines.append(f'Files: {preview}')
+        for warn in summary.get('warnings', []):
+            lines.append(f'WARNING: {warn}')
+            self._log(f'WARNING: {warn}')
+        for err in summary.get('errors', []):
+            lines.append(f'ERROR: {err}')
+            self._log(f'ERROR: {err}')
+        if summary.get('cancelled'):
+            lines.append('Export was cancelled before all formats finished.')
+
+        msg = '\n'.join(lines)
+        self._set_busy(False, 'Custom export finished')
+        self._log(f"Custom export finished: {summary['books']:,} books, {len(files)} artefact(s) -> {summary['output_dir']}")
+        QtWidgets.QMessageBox.information(self, 'Custom Export Complete', msg)
 
     def _build_page_html(self):
         page = QtWidgets.QWidget()
@@ -1376,6 +1935,13 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
             '- Category(MJCN, Name, P_MJCN, SortKey): Hierarchical category path walked root -> leaf\n'
             '- Title(TitleID, Title, PageNo, ParentID, SortKey): Hierarchical TOC ordered by SortKey, TitleID\n'
             '- Content(ContentID, PageNo, ContentF, ContentP): Full book page text\n\n'
+            'Custom Export (tab 5) - Pick books, data & format\n'
+            '----------------------------------------\n'
+            '- Book scope : all / current filters / manual checklist picker\n'
+            '- Sections   : information, categories, TOC, page text, raw dump\n'
+            '- Fields     : choose any metadata column individually\n'
+            '- Formats    : CSV, TSV, JSON, JSONL, XLSX, SQLite, XML,\n'
+            '               YAML, HTML, Markdown, TXT, Parquet (optional)\n\n'
             'Keyboard Shortcuts\n'
             '----------------------------------------\n'
             '- F5 / Ctrl+R : Scan / Reload Library\n'
@@ -1565,6 +2131,7 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
             cmb.blockSignals(False)
 
         self.apply_book_filters()
+        self._ce_update_summary()
         msg = f'Loaded {len(books):,} books ({total_headings:,} headings) in {elapsed:.2f}s'
         self._set_busy(False, msg)
         self._log(msg)
@@ -2041,7 +2608,7 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         self.start_batch_export()
 
     def _quick_audit(self):
-        self._switch_page(7)
+        self._switch_page(8)
         self.run_health_audit()
 
     def start_batch_export(self):
@@ -2514,10 +3081,72 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
 
 
 def main():
+    selftest = '--selftest' in sys.argv[1:]
+    if selftest:
+        os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
     app = QtWidgets.QApplication(sys.argv)
     app.setStyle('Fusion')
     win = MaktabaJibreelMainWindow()
     win.show()
+    if selftest:
+        QtCore.QTimer.singleShot(60, app.quit)
+        app.exec()
+
+        export_result = 'skipped'
+        export_failed = False
+        try:
+            sample = {
+                'book_id': 'selftest',
+                'book_title': 'Selftest Book',
+                'author': 'Author',
+                'publisher': 'Publisher',
+                'language': 'ur',
+                'page_count': 1,
+                'description': '',
+                'version': '1',
+                'file_name': 'selftest.mjbz',
+                'pdf_filename': '',
+                'has_text': True,
+                'categories': ['Selftest Category'],
+                'category_path': 'Selftest Category',
+                'category_nodes': [{'mjcn': 1, 'name': 'Selftest Category', 'p_mjcn': 0, 'sort_key': 1}],
+                'table_of_contents': [{'heading': 'Heading', 'page': '1', 'pdf_anchor': '#page=1'}],
+                'raw_information': {'Name': 'Selftest Book'},
+            }
+            out_dir = os.path.join(tempfile.gettempdir(), 'maktaba_jibreel_selftest_export')
+            options = mjx.ExportOptions(
+                output_dir=out_dir,
+                subfolder='',
+                sections={'information', 'categories', 'table_of_contents', 'raw_information'},
+                fields={'book_id', 'book_title'},
+                formats={'csv', 'json', 'xlsx', 'yaml', 'xml', 'sqlite', 'html'},
+            )
+            summary = mjx.run_export([sample], options)
+            export_result = (
+                f"files={len(summary['files'])} "
+                f"errors={summary['errors']} warnings={summary['warnings']}"
+            )
+            export_failed = bool(summary['errors'])
+        except Exception as exc:  # noqa: BLE001 - report any bundling problem
+            export_result = f'ERROR {exc}'
+            export_failed = True
+
+        result = (
+            f'SELFTEST {"FAIL" if export_failed else "OK"} pages={win.stack.count()} '
+            f'nav={len(win.nav_buttons)} formats={win.ce_format_list.count()} '
+            f'fields={win.ce_field_list.count()} frozen={getattr(sys, "frozen", False)} '
+            f'dir={SCRIPT_DIR} export[{export_result}]'
+        )
+        try:
+            with open(os.path.join(tempfile.gettempdir(), 'maktaba_jibreel_selftest.log'), 'w', encoding='utf-8') as f:
+                f.write(result + '\n')
+        except Exception:
+            pass
+        try:
+            print(result)
+        except Exception:
+            pass
+        sys.exit(1 if export_failed else 0)
     sys.exit(app.exec())
 
 

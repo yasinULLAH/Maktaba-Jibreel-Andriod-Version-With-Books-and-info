@@ -8,8 +8,12 @@ Fast multi-threaded extraction suite (PySide6 GUI + Python CLI) for `.mjbz` SQLi
 
 | File | Purpose |
 | --- | --- |
-| `bismillah Extract all maktaba jibreel data into Folder file.py` | Full-featured PySide6 (Qt 6) desktop GUI application with 9 modules |
+| `bismillah Extract all maktaba jibreel data into Folder file.py` | Full-featured PySide6 (Qt 6) desktop GUI application with 10 modules |
 | `extract_mjbz_json.py` | Core multi-threaded extraction engine & CLI tool |
+| `mj_export_core.py` | Selective multi-format export engine (books / sections / fields / CSV-JSON-XLSX-SQLite-XML-YAML-HTML-MD-TXT-Parquet) |
+| `MaktabaJibreelExtract.spec` | PyInstaller build recipe for the standalone Windows executable |
+| `build_exe.ps1` | One-command EXE builder (installs PyInstaller, builds to `<repo>/dist`, runs `--selftest`) |
+| `assets/maktaba_jibreel.ico` | Application / executable icon |
 | `bismillah.py` | CLI shortcut to extract categorized `.html` TOC files |
 | `copy only fatawa and fiqh files of pdf.py` | CLI shortcut to filter & copy matching PDFs (default: Fatawa/Fiqh) |
 | `requirements.txt` | GUI dependency (`PySide6>=6.5.0`) |
@@ -33,11 +37,48 @@ python "books\Maktaba Jibreel Data Extract Software\bismillah Extract all maktab
 2. **Library & Reader**: Virtualized sortable table (`5,181+` books), multi-filter bar, full `Information` table, **Open Linked PDF**, collapsible hierarchical `Title` TOC tree, native RTL/LTR `Content` Page Reader with zoom & search highlighting, and single-book `JSON`/`HTML`/`MD`/`TXT` export.
 3. **Category Tree**: Interactive parent-child tree of all `721` categories with subtree book counts and double-click to inspect.
 4. **Batch Exporter**: Generate `metadata.json`, `manifest.json`, `books.jsonl`, `books_summary.csv`, `toc_index.csv`, and full-book `Markdown (.md)` / `Plain Text (.txt)` folder trees.
-5. **HTML Builder**: Categorized nested or flat `.html` TOC pages with sanitized Windows filenames and clickable `#page=` PDF anchors.
-6. **PDF Manager**: Keyword matcher (`ANY`/`ALL`, `categories`/`title`/`author`/`all`), disk status preview (`Found`, `Missing on Disk`, `No PDF Field`), and batch copy with category organization.
-7. **Full-Text Search**: Instant search across `1,245,625` TOC headings or concurrent full-text `Content` search with **Regex** and **Case-Sensitive** options; double-click results to jump to the highlighted page.
-8. **Audit & SQLite**: Health & Integrity Auditor (missing PDFs, empty TOCs, books without text, duplicates, CSV/JSON export) and read-only SQLite Inspector (`SELECT` query runner).
-9. **Logs & Reference**: Timestamped activity log (`Clear`/`Save`), Light/Dark theme toggle, and `.mjbz` schema/CLI reference.
+5. **Custom Export (pick books + data + format)**: Full control over exactly what leaves the library.
+   - **Books**: whole library, the current Library filters, or a searchable checklist picker (Check All / Invert Visible with category, language, PDF and text filters). The Library table is multi-select (`Ctrl`/`Shift` + **Export Selected...**).
+   - **Data**: each section can be toggled — `Information` metadata, `Category` hierarchy, `Title` table of contents, full `Content` page text, and the raw `Information` key/value dump. Every metadata column (title, author, publisher, language, pages, description, version, PDF name, category path, TOC count) is individually checkable.
+   - **Formats**: `CSV`, `TSV`, `JSON`, `JSONL/NDJSON`, `XLSX` (multi-sheet Excel), `SQLite` (`.db`), `XML`, `YAML`, `HTML`, `Markdown`, `TXT` and `Parquet` (optional `pyarrow`) — several at once, single bundle or one file per book, nested category folders, compact JSON and overwrite control. Missing optional packages are detected and reported instead of crashing.
+6. **HTML Builder**: Categorized nested or flat `.html` TOC pages with sanitized Windows filenames and clickable `#page=` PDF anchors.
+7. **PDF Manager**: Keyword matcher (`ANY`/`ALL`, `categories`/`title`/`author`/`all`), disk status preview (`Found`, `Missing on Disk`, `No PDF Field`), and batch copy with category organization.
+8. **Full-Text Search**: Instant search across `1,245,625` TOC headings or concurrent full-text `Content` search with **Regex** and **Case-Sensitive** options; double-click results to jump to the highlighted page.
+9. **Audit & SQLite**: Health & Integrity Auditor (missing PDFs, empty TOCs, books without text, duplicates, CSV/JSON export) and read-only SQLite Inspector (`SELECT` query runner).
+10. **Logs & Reference**: Timestamped activity log (`Clear`/`Save`), Light/Dark theme toggle, and `.mjbz` schema/CLI reference.
+
+### Extract everything into one folder
+
+1. Open **Custom Export** and leave the scope on **All books**.
+2. Tick every section (`Information`, `Category`, `Table of Contents`, `Content`, `Raw Information`) and **Select All** fields.
+3. Tick every format you need and press **Run Custom Export**.
+4. Everything lands in `<Output Folder>/mj_export/` (change the subfolder name in *Output Options*).
+
+For just the catalogue (no page text) leave `Content` unchecked — 5,181 books export to JSON+CSV in about 8 seconds.
+
+## Standalone Windows Executable (no Python required)
+
+A ready-to-run build is committed at [`dist/MaktabaJibreelExtract.exe`](../../dist/MaktabaJibreelExtract.exe) (~51 MB, tracked with **Git LFS** — run `git lfs pull` after cloning).
+
+1. Copy `MaktabaJibreelExtract.exe` anywhere on your PC (Desktop, USB stick, etc.).
+2. Double-click it. Windows SmartScreen may warn about an unsigned app — choose **More info → Run anyway**.
+3. Point **`.mjbz` Folder** at your books folder (or keep the auto-detected one) and press **Scan / Reload**.
+4. `settings.json` is created next to the EXE, so your paths, theme and zoom persist between runs.
+
+The executable bundles Python 3.13, Qt 6 and the optional `openpyxl` / `PyYAML` exporters, so **XLSX, YAML, SQLite, XML and HTML** output all work out of the box. (`Parquet` still needs a separate `pyarrow`, which is intentionally not bundled.)
+
+Verify a build at any time:
+
+```powershell
+.\dist\MaktabaJibreelExtract.exe --selftest
+# exit code 0 and a line like: SELFTEST OK pages=10 nav=10 ... export[files=10 errors=[]]
+```
+
+Rebuild from source:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "books\Maktaba Jibreel Data Extract Software\build_exe.ps1"
+```
 
 ## CLI Usage (`extract_mjbz_json.py`)
 

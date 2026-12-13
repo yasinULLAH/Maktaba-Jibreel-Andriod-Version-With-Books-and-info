@@ -8,10 +8,15 @@ from pathlib import Path
 import re
 import shutil
 import sqlite3
+import sys
 import time
 
 
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if getattr(sys, 'frozen', False):
+    # PyInstaller build: keep settings/output next to the .exe instead of the temp bundle
+    SCRIPT_DIR = os.path.dirname(os.path.abspath(sys.executable))
+else:
+    SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_MJBZ_DIR = os.path.dirname(SCRIPT_DIR)
 DEFAULT_OUTPUT_DIR = SCRIPT_DIR
 INVALID_WIN_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
