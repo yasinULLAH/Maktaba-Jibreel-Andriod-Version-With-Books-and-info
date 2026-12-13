@@ -45,16 +45,22 @@ Maktaba-Jibreel-Andriod-Version-With-Books-and-info/
 ├── .github/workflows/generate-metadata.yml
 ├── README.md
 ├── Maktaba+Jibreel_1.3.3_APKPure.apk
+├── dist/
+│   └── MaktabaJibreelExtract.exe                                         # Standalone Windows GUI (Git LFS)
 └── books/
     ├── 101.mjbz ... (5,181 SQLite .mjbz book databases)
     └── Maktaba Jibreel Data Extract Software/
         ├── README.md
-        ├── requirements.txt                                                 # PySide6 dependency for GUI
+        ├── requirements.txt                                                 # PySide6 + openpyxl + PyYAML
         ├── settings.json                                                    # Saved GUI paths, theme & reader settings
-        ├── bismillah Extract all maktaba jibreel data into Folder file.py   # PySide6 Desktop GUI Application (9 Modules)
+        ├── bismillah Extract all maktaba jibreel data into Folder file.py   # PySide6 Desktop GUI Application (10 Modules)
+        ├── mj_export_core.py                                                # Selective multi-format export engine
         ├── extract_mjbz_json.py                                             # Core Multi-Threaded Engine & CLI
         ├── bismillah.py                                                     # CLI Shortcut: Categorized HTML Export
         ├── copy only fatawa and fiqh files of pdf.py                        # CLI Shortcut: Fatawa/Fiqh PDF Copier
+        ├── MaktabaJibreelExtract.spec                                       # PyInstaller build recipe
+        ├── build_exe.ps1                                                    # One-command EXE builder
+        ├── assets/maktaba_jibreel.ico                                       # Application icon
         ├── metadata.json                                                    # Full Extracted Metadata & TOCs (Git LFS)
         └── manifest.json                                                    # Dataset Summary & Book Index
 ```
@@ -63,7 +69,11 @@ Maktaba-Jibreel-Andriod-Version-With-Books-and-info/
 
 ## Maktaba Jibreel Data Extract Software (GUI & CLI)
 
-Located in [`books/Maktaba Jibreel Data Extract Software/`](books/Maktaba%20Jibreel%20Data%20Extract%20Software/), the CLI runs on **standard Python 3** with zero external dependencies, while the modern **PySide6 (Qt 6)** desktop GUI (`pip install -r requirements.txt`) adds native RTL Urdu/Arabic rendering, dark/light themes, and 9 integrated modules:
+Located in [`books/Maktaba Jibreel Data Extract Software/`](books/Maktaba%20Jibreel%20Data%20Extract%20Software/), the CLI runs on **standard Python 3** with zero external dependencies, while the modern **PySide6 (Qt 6)** desktop GUI (`pip install -r requirements.txt`) adds native RTL Urdu/Arabic rendering, dark/light themes, and 10 integrated modules:
+
+### 0. Standalone Windows Executable
+
+No Python installation needed — download [`dist/MaktabaJibreelExtract.exe`](dist/MaktabaJibreelExtract.exe) (`~51 MB`, Git LFS), double-click, and browse to your `books` folder. If SmartScreen appears, choose **More info → Run anyway**. `settings.json` is stored next to the EXE. Self-check: `MaktabaJibreelExtract.exe --selftest`.
 
 ### 1. Desktop GUI Application
 
@@ -78,11 +88,12 @@ python "books\Maktaba Jibreel Data Extract Software\bismillah Extract all maktab
 2. **Library Explorer & Reader**: Virtualized sortable table (`5,181+` books), multi-criteria filters, full `Information` inspector, collapsible hierarchical `Title` TOC, native RTL/LTR `Content` Page Reader with zoom & search highlighting, **Open Linked PDF**, and single-book `JSON`/`HTML`/`MD`/`TXT` export.
 3. **Category Tree Browser**: Interactive hierarchical tree of all `721` categories with subtree book counts and instant book filtering.
 4. **Batch Exporter**: Generate `metadata.json`, `manifest.json`, `books.jsonl`, Excel-ready `books_summary.csv` & `toc_index.csv`, and full-book `Markdown (.md)` / `Plain Text (.txt)` folder trees.
-5. **HTML Folder Builder**: Export categorized `.html` TOC files with sanitized Windows-safe filenames, RTL styling, and clickable `../PDF/<file>.pdf#page=<n>` anchors.
-6. **PDF Manager**: Multi-keyword matching (`ANY`/`ALL`, `categories`/`title`/`author`/`all`), disk availability preview (`Found` vs `Missing on Disk` vs `No PDF Field`), and batch PDF copying with optional category subfolders.
-7. **Full-Text, Heading & Regex Search**: Instant search across `1,245,625` TOC headings or concurrent search across every book's `Content` table (with Regex & Case-Sensitive support); double-click hits to jump directly to the highlighted page.
-8. **Health Auditor & SQLite Inspector**: Detect missing PDFs, empty TOCs, PDF-only books without text, and duplicate titles/PDFs, plus run read-only `SELECT` SQL queries directly against any `.mjbz` database.
-9. **Activity Logs & Reference**: Live timestamped logs and built-in `.mjbz` schema/CLI reference.
+5. **Custom Export (pick books + data + format)**: Choose *which* books (whole library, current filters, or a searchable checklist picker), *which* data (Information metadata, categories, TOC, full page text, raw Information dump — every field individually), and *which* formats: `CSV`, `TSV`, `JSON`, `JSONL`, `XLSX`, `SQLite`, `XML`, `YAML`, `HTML`, `Markdown`, `TXT` and `Parquet`, all in one run with nested folders, compact JSON and one-file-per-book options.
+6. **HTML Folder Builder**: Export categorized `.html` TOC files with sanitized Windows-safe filenames, RTL styling, and clickable `../PDF/<file>.pdf#page=<n>` anchors.
+7. **PDF Manager**: Multi-keyword matching (`ANY`/`ALL`, `categories`/`title`/`author`/`all`), disk availability preview (`Found` vs `Missing on Disk` vs `No PDF Field`), and batch PDF copying with optional category subfolders.
+8. **Full-Text, Heading & Regex Search**: Instant search across `1,245,625` TOC headings or concurrent search across every book's `Content` table (with Regex & Case-Sensitive support); double-click hits to jump directly to the highlighted page.
+9. **Health Auditor & SQLite Inspector**: Detect missing PDFs, empty TOCs, PDF-only books without text, and duplicate titles/PDFs, plus run read-only `SELECT` SQL queries directly against any `.mjbz` database.
+10. **Activity Logs & Reference**: Live timestamped logs and built-in `.mjbz` schema/CLI reference.
 
 ### 2. Command-Line Interface (`extract_mjbz_json.py`)
 
@@ -209,4 +220,8 @@ Each `.mjbz` file is a standalone SQLite 3 database containing four core tables:
 4. **Launch the Data Extraction GUI:**
    ```powershell
    python "books\Maktaba Jibreel Data Extract Software\bismillah Extract all maktaba jibreel data into Folder file.py"
+   ```
+   …or skip Python entirely and run the prebuilt standalone executable:
+   ```powershell
+   .\dist\MaktabaJibreelExtract.exe
    ```
