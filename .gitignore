@@ -5,3 +5,5 @@ books/Maktaba Jibreel Data Extract Software/settings.json
 books/Maktaba Jibreel Data Extract Software/metadata.json.zip
 dist/settings.json
 /settings.json
+books/maktaba_jibreel_catalog.sqlite.building*
+*.sqlite.building
