@@ -74,7 +74,7 @@ Located in [`books/Maktaba Jibreel Data Extract Software/`](books/Maktaba%20Jibr
 
 ### 0. Standalone Windows Executable
 
-No Python installation needed — download **[`MaktabaJibreelExtract.exe`](MaktabaJibreelExtract.exe)** from the repository root (also mirrored at [`dist/MaktabaJibreelExtract.exe`](dist/MaktabaJibreelExtract.exe)), double-click, and browse to your `books` folder. Both copies are the same `~51 MB` build (Git LFS). If SmartScreen appears, choose **More info → Run anyway**. `settings.json` is stored next to the EXE. Self-check: `MaktabaJibreelExtract.exe --selftest`.
+No Python installation needed — download **[`MaktabaJibreelExtract.exe`](MaktabaJibreelExtract.exe)** from the repository root (also mirrored at [`dist/MaktabaJibreelExtract.exe`](dist/MaktabaJibreelExtract.exe)), double-click, and browse to your `books` folder. Both copies are the same `~51 MB` build (Git LFS). A splash screen appears instantly and every library scan shows a live progress panel (percentage, book count, elapsed time, Cancel); changing the folder with **Browse** reloads automatically. If SmartScreen appears, choose **More info → Run anyway**. `settings.json` is stored next to the EXE. Self-check: `MaktabaJibreelExtract.exe --selftest`.
 
 ### 1. Desktop GUI Application
 

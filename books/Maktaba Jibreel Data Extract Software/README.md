@@ -66,8 +66,8 @@ A ready-to-run build is committed twice for convenience (both are the same file,
 Size: ~51 MB. No Python installation is required.
 
 1. Copy `MaktabaJibreelExtract.exe` anywhere on your PC (Desktop, USB stick, etc.).
-2. Double-click it. Windows SmartScreen may warn about an unsigned app — choose **More info → Run anyway**.
-3. Point **`.mjbz` Folder** at your books folder (or keep the auto-detected one) and press **Scan / Reload**.
+2. Double-click it. A splash screen appears immediately while the bundle unpacks, and the library scan shows a full loading panel with percentage, book count, elapsed time and a **Cancel** button (the window title mirrors the progress too). Windows SmartScreen may warn about an unsigned app — choose **More info → Run anyway**.
+3. Point **`.mjbz` Folder** at your books folder (or keep the auto-detected one). Picking a new folder with **Browse** rescans it automatically.
 4. `settings.json` is created next to the EXE, so your paths, theme and zoom persist between runs.
 
 The executable bundles Python 3.13, Qt 6 and the optional `openpyxl` / `PyYAML` exporters, so **XLSX, YAML, SQLite, XML and HTML** output all work out of the box. (`Parquet` still needs a separate `pyarrow`, which is intentionally not bundled.)

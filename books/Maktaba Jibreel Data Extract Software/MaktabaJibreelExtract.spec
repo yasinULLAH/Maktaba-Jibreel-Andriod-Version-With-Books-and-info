@@ -12,6 +12,7 @@ import os
 
 APP_SCRIPT = 'bismillah Extract all maktaba jibreel data into Folder file.py'
 ICON = os.path.join('assets', 'maktaba_jibreel.ico')
+SPLASH_IMAGE = os.path.join('assets', 'splash.png')
 
 a = Analysis(
     [APP_SCRIPT],
@@ -56,12 +57,25 @@ a = Analysis(
 
 pyz = PYZ(a.pure)
 
+# Splash screen shown immediately on double-click, while the 51 MB one-file
+# bundle is unpacked and Qt starts (first launch often takes a few seconds).
+splash = Splash(
+    SPLASH_IMAGE,
+    binaries=a.binaries,
+    datas=a.datas,
+    text_pos=(40, 250),
+    text_size=10,
+    text_color='#94a3b8',
+    text_default='Starting up - the first launch can take a few seconds...',
+)
+
 exe = EXE(
     pyz,
     a.scripts,
     a.binaries,
     a.datas,
-    [],
+    splash,
+    splash.binaries,
     name='MaktabaJibreelExtract',
     debug=False,
     bootloader_ignore_signals=False,

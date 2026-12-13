@@ -120,6 +120,34 @@ QPushButton#NavBtn[active="true"] {
     font-weight: 700;
     color: #0f172a;
 }
+#BusyPanel {
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+}
+#BusyTitle {
+    font-size: 17pt;
+    font-weight: 700;
+    color: #0f766e;
+}
+#BusyDetail {
+    color: #475569;
+    font-size: 10pt;
+}
+#BusyCount {
+    color: #0f172a;
+    font-size: 10pt;
+    font-weight: 600;
+}
+#BusyElapsed {
+    color: #64748b;
+    font-size: 9pt;
+}
+#BusyBar {
+    min-height: 26px;
+    font-size: 10pt;
+    font-weight: 700;
+}
 QLineEdit, QComboBox, QSpinBox, QPlainTextEdit, QTextEdit {
     background-color: #ffffff;
     color: #0f172a;
@@ -345,6 +373,34 @@ QPushButton#NavBtn[active="true"] {
     font-size: 11pt;
     font-weight: 700;
     color: #f8fafc;
+}
+#BusyPanel {
+    background-color: #111827;
+    border: 1px solid #1e293b;
+    border-radius: 12px;
+}
+#BusyTitle {
+    font-size: 17pt;
+    font-weight: 700;
+    color: #2dd4bf;
+}
+#BusyDetail {
+    color: #94a3b8;
+    font-size: 10pt;
+}
+#BusyCount {
+    color: #e2e8f0;
+    font-size: 10pt;
+    font-weight: 600;
+}
+#BusyElapsed {
+    color: #64748b;
+    font-size: 9pt;
+}
+#BusyBar {
+    min-height: 26px;
+    font-size: 10pt;
+    font-weight: 700;
 }
 QLineEdit, QComboBox, QSpinBox, QPlainTextEdit, QTextEdit {
     background-color: #0f172a;
@@ -817,11 +873,20 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         self._detail_req_id = 0
         self.theme = 'light'
         self.reader_font_size = 13
+        self._busy_active = False
+        self._busy_return_index = 0
+        self._task_start = 0.0
+        self.last_scanned_dir = ''
 
         self._load_settings()
         self._build_ui()
         self._apply_theme(self.theme)
         self._setup_shortcuts()
+        if os.path.isdir(self.settings.get('input_dir', '')):
+            self._show_busy(
+                'Loading Library',
+                f"Reading .mjbz catalogue from {self.settings['input_dir']} …",
+            )
         QtCore.QTimer.singleShot(150, self.start_scan_library)
 
     def _default_pdf_dir(self):
@@ -921,15 +986,15 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         self.nav_buttons = []
         nav_items = [
             'Dashboard',
-            'Library & Reader',
+            'Library && Reader',
             'Category Tree',
             'Batch Exporter',
             'Custom Export',
             'HTML Builder',
             'PDF Manager',
             'Full-Text Search',
-            'Audit & SQLite',
-            'Logs & Reference',
+            'Audit && SQLite',
+            'Logs && Reference',
         ]
         for idx, title in enumerate(nav_items):
             btn = QtWidgets.QPushButton(title)
@@ -959,14 +1024,19 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         top_grid.setVerticalSpacing(6)
 
         self.ed_input_dir = QtWidgets.QLineEdit(self.settings['input_dir'])
+        self.ed_input_dir.setToolTip('Folder containing the .mjbz book databases. Changing it starts a new scan automatically.')
+        self.ed_input_dir.editingFinished.connect(self._maybe_rescan_input_dir)
         self.ed_output_dir = QtWidgets.QLineEdit(self.settings['output_dir'])
         self.ed_pdf_dir = QtWidgets.QLineEdit(self.settings['pdf_dir'])
+        for ed in (self.ed_input_dir, self.ed_output_dir, self.ed_pdf_dir):
+            ed.setCursorPosition(0)
         self.spn_workers = QtWidgets.QSpinBox()
         self.spn_workers.setRange(1, 64)
         self.spn_workers.setValue(int(self.settings['workers']))
 
         btn_in_browse = QtWidgets.QPushButton('Browse')
-        btn_in_browse.clicked.connect(lambda: self._browse_folder(self.ed_input_dir))
+        btn_in_browse.setToolTip('Pick the .mjbz folder and load it immediately')
+        btn_in_browse.clicked.connect(lambda: self._browse_folder(self.ed_input_dir, auto_scan=True))
         btn_out_browse = QtWidgets.QPushButton('Browse')
         btn_out_browse.clicked.connect(lambda: self._browse_folder(self.ed_output_dir))
         btn_out_open = QtWidgets.QPushButton('Open')
@@ -1017,12 +1087,16 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         self.stack.addWidget(self._build_page_search())
         self.stack.addWidget(self._build_page_audit_sql())
         self.stack.addWidget(self._build_page_logs())
+        self.busy_page = self._build_busy_page()
+        self.stack.addWidget(self.busy_page)
         main_lay.addWidget(self.stack, 1)
 
         bottom_bar = QtWidgets.QHBoxLayout()
         self.lbl_status = QtWidgets.QLabel('Ready')
         self.progress = QtWidgets.QProgressBar()
         self.progress.setFixedWidth(280)
+        self.progress.setFormat('%p%')
+        self.progress.setTextVisible(True)
         self.progress.setValue(0)
         bottom_bar.addWidget(self.lbl_status, 1)
         bottom_bar.addWidget(self.progress)
@@ -1052,27 +1126,38 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         lay.addLayout(kpi_grid)
 
         quick_box = QtWidgets.QGroupBox('Quick Actions')
-        quick_lay = QtWidgets.QHBoxLayout(quick_box)
+        quick_lay = QtWidgets.QGridLayout(quick_box)
+        quick_lay.setHorizontalSpacing(8)
+        quick_lay.setVerticalSpacing(6)
         actions = [
             ('Export JSON Bundle (metadata + manifest)', self._quick_export_json),
             ('Export Excel CSVs', self._quick_export_csv),
-            ('Custom Export (choose books & formats)', lambda: self._switch_page(4)),
+            ('Custom Export (choose books && formats)', lambda: self._switch_page(4)),
             ('Open Library Explorer', lambda: self._switch_page(1)),
             ('Run Health Audit', self._quick_audit),
             ('Open Output Folder', self._open_output_folder),
         ]
-        for label, handler in actions:
+        for idx, (label, handler) in enumerate(actions):
             btn = QtWidgets.QPushButton(label)
             if 'JSON' in label:
                 btn.setObjectName('PrimaryBtn')
             btn.clicked.connect(handler)
-            quick_lay.addWidget(btn)
+            quick_lay.addWidget(btn, idx // 3, idx % 3)
         lay.addWidget(quick_box)
 
         split = QtWidgets.QSplitter(Qt.Horizontal)
         self.tbl_dash_cats = self._make_readonly_table(['Category (Root / Leaf)', 'Books'])
         self.tbl_dash_authors = self._make_readonly_table(['Author', 'Books'])
         self.tbl_dash_langs = self._make_readonly_table(['Language', 'Books', 'With Text', 'With PDF'])
+        for tbl, stretch_cols in [
+            (self.tbl_dash_cats, (0,)),
+            (self.tbl_dash_authors, (0,)),
+            (self.tbl_dash_langs, (0,)),
+        ]:
+            header = tbl.horizontalHeader()
+            header.setStretchLastSection(False)
+            for col in stretch_cols:
+                header.setSectionResizeMode(col, QtWidgets.QHeaderView.Stretch)
 
         for title, tbl in [
             ('Top Categories', self.tbl_dash_cats),
@@ -1268,12 +1353,12 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
 
         grp_fmt = QtWidgets.QGroupBox('Output Formats')
         f_lay = QtWidgets.QVBoxLayout(grp_fmt)
-        self.chk_metadata = QtWidgets.QCheckBox('metadata.json — Full book details, raw_information & table of contents')
+        self.chk_metadata = QtWidgets.QCheckBox('metadata.json — Full book details, raw_information && table of contents')
         self.chk_metadata.setChecked(True)
-        self.chk_manifest = QtWidgets.QCheckBox('manifest.json — Dataset summary, unique categories & book index')
+        self.chk_manifest = QtWidgets.QCheckBox('manifest.json — Dataset summary, unique categories && book index')
         self.chk_manifest.setChecked(True)
         self.chk_jsonl = QtWidgets.QCheckBox('books.jsonl — Streaming JSON Lines (1 book per line, ideal for LLM/RAG)')
-        self.chk_csv = QtWidgets.QCheckBox('books_summary.csv & toc_index.csv — Excel-compatible UTF-8 BOM CSVs')
+        self.chk_csv = QtWidgets.QCheckBox('books_summary.csv && toc_index.csv — Excel-compatible UTF-8 BOM CSVs')
         self.chk_csv.setChecked(True)
         self.chk_md_books = QtWidgets.QCheckBox('Markdown Books (md_books/*.md) — Full page text organized by category')
         self.chk_txt_books = QtWidgets.QCheckBox('Plain Text Books (txt_books/*.txt) — Full page text organized by category')
@@ -1281,12 +1366,12 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
             f_lay.addWidget(w)
         lay.addWidget(grp_fmt)
 
-        grp_opt = QtWidgets.QGroupBox('Extraction Options & Filters')
+        grp_opt = QtWidgets.QGroupBox('Extraction Options && Filters')
         o_lay = QtWidgets.QVBoxLayout(grp_opt)
         self.chk_inc_content = QtWidgets.QCheckBox('Include full SQLite Content pages inside metadata.json / books.jsonl')
         self.chk_inc_toc_ids = QtWidgets.QCheckBox('Include hierarchical TOC IDs (title_id, parent_id, sort_key)')
-        self.chk_compact = QtWidgets.QCheckBox('Compact JSON (minified without indentation — faster & smaller)')
-        self.chk_use_filtered = QtWidgets.QCheckBox('Export only books currently filtered in Library & Reader')
+        self.chk_compact = QtWidgets.QCheckBox('Compact JSON (minified without indentation — faster && smaller)')
+        self.chk_use_filtered = QtWidgets.QCheckBox('Export only books currently filtered in Library && Reader')
         self.chk_skip_empty_txt = QtWidgets.QCheckBox('Skip PDF-only books with empty Content text when exporting MD/TXT')
         self.chk_skip_empty_txt.setChecked(True)
         self.chk_nested_txt = QtWidgets.QCheckBox('Organize MD/TXT book exports into nested category folders')
@@ -1333,7 +1418,7 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         grp_books = QtWidgets.QGroupBox('1. Choose Which Books to Extract')
         b_lay = QtWidgets.QVBoxLayout(grp_books)
         self.rb_ce_all = QtWidgets.QRadioButton('All books in the loaded library')
-        self.rb_ce_filtered = QtWidgets.QRadioButton('Only books matching the current Library & Reader filters')
+        self.rb_ce_filtered = QtWidgets.QRadioButton('Only books matching the current Library && Reader filters')
         self.rb_ce_selected = QtWidgets.QRadioButton('Only the books I pick manually')
         self.rb_ce_all.setChecked(True)
         for rb in (self.rb_ce_all, self.rb_ce_filtered, self.rb_ce_selected):
@@ -1714,7 +1799,7 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         page = QtWidgets.QWidget()
         lay = QtWidgets.QVBoxLayout(page)
 
-        grp = QtWidgets.QGroupBox('PDF Filter & Copy Rules')
+        grp = QtWidgets.QGroupBox('PDF Filter && Copy Rules')
         grid = QtWidgets.QGridLayout(grp)
         self.ed_pdf_keywords = QtWidgets.QLineEdit(self.settings['pdf_keywords'])
         self.cmb_pdf_scope = QtWidgets.QComboBox()
@@ -1836,7 +1921,7 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         btn_exp_audit_csv.clicked.connect(lambda: self._export_audit('csv'))
         btn_exp_audit_json = QtWidgets.QPushButton('Export Audit JSON')
         btn_exp_audit_json.clicked.connect(lambda: self._export_audit('json'))
-        self.lbl_audit_summary = QtWidgets.QLabel('Run audit to inspect missing PDFs, empty TOCs, duplicates & text coverage')
+        self.lbl_audit_summary = QtWidgets.QLabel('Run audit to inspect missing PDFs, empty TOCs, duplicates && text coverage')
         a_bar.addWidget(btn_run_audit)
         a_bar.addWidget(self.cmb_audit_filter)
         a_bar.addWidget(btn_exp_audit_csv)
@@ -1850,7 +1935,7 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         self.tbl_audit.horizontalHeader().resizeSection(3, 360)
         self.tbl_audit.itemDoubleClicked.connect(self._on_audit_double_click)
         a_lay.addWidget(self.tbl_audit, 1)
-        tabs.addTab(tab_audit, 'Health & Integrity Auditor')
+        tabs.addTab(tab_audit, 'Health && Integrity Auditor')
 
         tab_sql = QtWidgets.QWidget()
         s_lay = QtWidgets.QVBoxLayout(tab_sql)
@@ -1924,7 +2009,7 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         l_lay.addWidget(self.txt_log, 1)
         split.addWidget(log_box)
 
-        ref_box = QtWidgets.QGroupBox('.mjbz Schema & CLI Reference')
+        ref_box = QtWidgets.QGroupBox('.mjbz Schema && CLI Reference')
         r_lay = QtWidgets.QVBoxLayout(ref_box)
         ref = QtWidgets.QPlainTextEdit()
         ref.setReadOnly(True)
@@ -1962,6 +2047,95 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         lay.addWidget(split, 1)
         return page
 
+    def _build_busy_page(self):
+        page = QtWidgets.QWidget()
+        outer = QtWidgets.QVBoxLayout(page)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addStretch(1)
+
+        row = QtWidgets.QHBoxLayout()
+        row.addStretch(1)
+        panel = QtWidgets.QFrame()
+        panel.setObjectName('BusyPanel')
+        panel.setFixedWidth(680)
+        p_lay = QtWidgets.QVBoxLayout(panel)
+        p_lay.setContentsMargins(30, 28, 30, 24)
+        p_lay.setSpacing(12)
+
+        self.lbl_busy_title = QtWidgets.QLabel('Loading Library')
+        self.lbl_busy_title.setObjectName('BusyTitle')
+        self.lbl_busy_detail = QtWidgets.QLabel('Please wait…')
+        self.lbl_busy_detail.setObjectName('BusyDetail')
+        self.lbl_busy_detail.setWordWrap(True)
+
+        self.bar_busy = QtWidgets.QProgressBar()
+        self.bar_busy.setObjectName('BusyBar')
+        self.bar_busy.setRange(0, 0)
+        self.bar_busy.setValue(0)
+
+        self.lbl_busy_count = QtWidgets.QLabel('')
+        self.lbl_busy_count.setObjectName('BusyCount')
+        self.lbl_busy_elapsed = QtWidgets.QLabel('')
+        self.lbl_busy_elapsed.setObjectName('BusyElapsed')
+
+        bottom = QtWidgets.QHBoxLayout()
+        bottom.addWidget(self.lbl_busy_elapsed)
+        bottom.addStretch(1)
+        btn_cancel = QtWidgets.QPushButton('Cancel')
+        btn_cancel.setObjectName('DangerBtn')
+        btn_cancel.clicked.connect(self._cancel_task)
+        bottom.addWidget(btn_cancel)
+
+        p_lay.addWidget(self.lbl_busy_title)
+        p_lay.addWidget(self.lbl_busy_detail)
+        p_lay.addWidget(self.bar_busy)
+        p_lay.addWidget(self.lbl_busy_count)
+        p_lay.addLayout(bottom)
+
+        row.addWidget(panel)
+        row.addStretch(1)
+        outer.addLayout(row)
+        outer.addStretch(1)
+        return page
+
+    def _mark_nav_active(self, index):
+        for i, btn in enumerate(self.nav_buttons):
+            btn.setProperty('active', i == index)
+            btn.style().unpolish(btn)
+            btn.style().polish(btn)
+
+    def _show_busy(self, title, detail=''):
+        title = str(title or 'Working').rstrip('.').strip() or 'Working'
+        busy_index = self.stack.indexOf(self.busy_page)
+        if not self._busy_active:
+            current = self.stack.currentIndex()
+            self._busy_return_index = current if current != busy_index else 0
+        self._busy_active = True
+        self.lbl_busy_title.setText(title)
+        self.lbl_busy_detail.setText(detail or 'Please wait…')
+        self.bar_busy.setRange(0, 0)
+        self.bar_busy.setValue(0)
+        self.lbl_busy_count.setText('')
+        self.lbl_busy_elapsed.setText('')
+        for btn in self.nav_buttons:
+            btn.setEnabled(False)
+        self.stack.setCurrentWidget(self.busy_page)
+        self.setWindowTitle(f'Maktaba Jibreel Data Extract \u2014 {title}')
+
+    def _hide_busy(self):
+        if not self._busy_active:
+            return
+        self._busy_active = False
+        for btn in self.nav_buttons:
+            btn.setEnabled(True)
+        busy_index = self.stack.indexOf(self.busy_page)
+        target = self._busy_return_index
+        if target < 0 or target == busy_index:
+            target = 0
+        self.stack.setCurrentIndex(target)
+        self._mark_nav_active(target)
+        self.setWindowTitle('Maktaba Jibreel Data Extract Software')
+
     def _make_readonly_table(self, headers):
         tbl = QtWidgets.QTableWidget(0, len(headers))
         tbl.setHorizontalHeaderLabels(headers)
@@ -1979,11 +2153,10 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         QtGui.QShortcut(QtGui.QKeySequence('Escape'), self).activated.connect(self._cancel_task)
 
     def _switch_page(self, index):
+        if self._busy_active:
+            return
         self.stack.setCurrentIndex(index)
-        for i, btn in enumerate(self.nav_buttons):
-            btn.setProperty('active', i == index)
-            btn.style().unpolish(btn)
-            btn.style().polish(btn)
+        self._mark_nav_active(index)
 
     def _toggle_theme(self):
         self._apply_theme('dark' if self.theme == 'light' else 'light')
@@ -1997,14 +2170,25 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         app.setStyleSheet(DARK_QSS if theme == 'dark' else LIGHT_QSS)
         self.btn_theme.setText('Switch to Light Theme' if theme == 'dark' else 'Switch to Dark Theme')
 
-    def _browse_folder(self, line_edit):
+    def _browse_folder(self, line_edit, auto_scan=False):
         start_dir = line_edit.text().strip()
         if not os.path.isdir(start_dir):
             start_dir = SCRIPT_DIR
         chosen = QtWidgets.QFileDialog.getExistingDirectory(self, 'Select Folder', start_dir)
         if chosen:
             line_edit.setText(chosen)
+            line_edit.setCursorPosition(0)
             self._save_settings()
+            if auto_scan:
+                self.start_scan_library()
+
+    def _maybe_rescan_input_dir(self):
+        path = self.ed_input_dir.text().strip()
+        if not path or path == self.last_scanned_dir or not os.path.isdir(path):
+            return
+        if self.active_runner and self.active_runner.isRunning():
+            return
+        self.start_scan_library()
 
     def _open_output_folder(self):
         out_dir = self.ed_output_dir.text().strip()
@@ -2033,8 +2217,13 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
     def _set_busy(self, busy, status_text=''):
         self.btn_scan.setEnabled(not busy)
         self.btn_cancel.setEnabled(busy)
-        if not busy:
+        if busy:
+            self._task_start = time.perf_counter()
+            self._show_busy(status_text or 'Working…')
+        else:
             self.progress.setValue(0)
+            self.progress.setFormat('%p%')
+            self._hide_busy()
         if status_text:
             self.lbl_status.setText(status_text)
 
@@ -2044,12 +2233,14 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
             self.lbl_status.setText('Cancelling current task...')
             self._log('Cancellation requested by user.')
 
-    def _run_task(self, title, fn, on_done):
+    def _run_task(self, title, fn, on_done, detail=''):
         if self.active_runner and self.active_runner.isRunning():
             QtWidgets.QMessageBox.information(self, 'Task Running', 'Wait for the current task to finish or click Cancel.')
             return
         self.cancel_event.clear()
         self._set_busy(True, f'{title}...')
+        if detail and self._busy_active:
+            self.lbl_busy_detail.setText(detail)
         self._log(f'Started: {title}')
 
         runner = TaskRunner(fn, self)
@@ -2060,9 +2251,20 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         runner.start()
 
     def _on_task_progress(self, done, total, msg):
-        pct = int(done / total * 100) if total else 0
+        done = max(int(done or 0), 0)
+        total = max(int(total or 0), 1)
+        pct = min(100, int(done / total * 100))
         self.progress.setValue(pct)
-        self.lbl_status.setText(f'{msg} ({done}/{total})')
+        self.lbl_status.setText(f'{msg} ({done:,}/{total:,})')
+        if self._busy_active:
+            self.bar_busy.setRange(0, total)
+            self.bar_busy.setValue(done)
+            if msg:
+                self.lbl_busy_detail.setText(msg)
+            self.lbl_busy_count.setText(f'{done:,} of {total:,} completed  \u2022  {pct}%')
+            elapsed = time.perf_counter() - (self._task_start or time.perf_counter())
+            self.lbl_busy_elapsed.setText(f'Elapsed {elapsed:,.0f}s')
+            self.setWindowTitle(f'Maktaba Jibreel Data Extract \u2014 {pct}%  ({done:,}/{total:,})')
 
     def _on_task_finished(self, runner, result, on_done):
         if runner is self.active_runner:
@@ -2083,6 +2285,7 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
             return
         workers = self.spn_workers.value()
         self._save_settings()
+        self.last_scanned_dir = input_dir
 
         def job(emit_prog):
             t0 = time.perf_counter()
@@ -2096,7 +2299,12 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
             )
             return books, time.perf_counter() - t0
 
-        self._run_task('Scanning .mjbz Library', job, self._on_scan_complete)
+        self._run_task(
+            'Scanning .mjbz Library',
+            job,
+            self._on_scan_complete,
+            detail=f'Reading .mjbz files from {input_dir} …',
+        )
 
     def _on_scan_complete(self, payload):
         books, elapsed = payload
@@ -3080,6 +3288,15 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         QtWidgets.QMessageBox.information(self, 'Completed', msg)
 
 
+def _close_splash():
+    """Dismiss the PyInstaller splash screen (only present in the frozen build)."""
+    try:
+        import pyi_splash  # type: ignore
+        pyi_splash.close()
+    except Exception:
+        pass
+
+
 def main():
     selftest = '--selftest' in sys.argv[1:]
     if selftest:
@@ -3088,6 +3305,7 @@ def main():
     app.setStyle('Fusion')
     win = MaktabaJibreelMainWindow()
     win.show()
+    _close_splash()
     if selftest:
         QtCore.QTimer.singleShot(60, app.quit)
         app.exec()
