@@ -51,4 +51,9 @@ if (Test-Path $log) {
 $selftestSettings = Join-Path $dist 'settings.json'
 if (Test-Path $selftestSettings) { Remove-Item $selftestSettings -Force }
 
+# Mirror the build to the repository root for easy access
+$rootCopy = Join-Path $repo 'MaktabaJibreelExtract.exe'
+Copy-Item $exe $rootCopy -Force
+Write-Host "Root copy : $rootCopy"
+
 Write-Host 'OK'

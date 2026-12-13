@@ -58,7 +58,12 @@ For just the catalogue (no page text) leave `Content` unchecked — 5,181 books 
 
 ## Standalone Windows Executable (no Python required)
 
-A ready-to-run build is committed at [`dist/MaktabaJibreelExtract.exe`](../../dist/MaktabaJibreelExtract.exe) (~51 MB, tracked with **Git LFS** — run `git lfs pull` after cloning).
+A ready-to-run build is committed twice for convenience (both are the same file, tracked with **Git LFS** — run `git lfs pull` after cloning):
+
+- **`MaktabaJibreelExtract.exe`** in the repository root — easiest download link
+- [`dist/MaktabaJibreelExtract.exe`](../../dist/MaktabaJibreelExtract.exe) — build output folder
+
+Size: ~51 MB. No Python installation is required.
 
 1. Copy `MaktabaJibreelExtract.exe` anywhere on your PC (Desktop, USB stick, etc.).
 2. Double-click it. Windows SmartScreen may warn about an unsigned app — choose **More info → Run anyway**.

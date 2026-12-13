@@ -2,4 +2,4 @@
 * text=auto
 books/4169.mjbz filter=lfs diff=lfs merge=lfs -text
 books/Maktaba[[:space:]]Jibreel[[:space:]]Data[[:space:]]Extract[[:space:]]Software/metadata.json filter=lfs diff=lfs merge=lfs -text
-dist/*.exe filter=lfs diff=lfs merge=lfs -text
+*.exe filter=lfs diff=lfs merge=lfs -text
