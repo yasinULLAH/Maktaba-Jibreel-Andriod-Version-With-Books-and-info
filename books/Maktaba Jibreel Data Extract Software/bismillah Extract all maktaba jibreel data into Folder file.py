@@ -37,6 +37,7 @@ from extract_mjbz_json import (
     search_content_across_books,
 )
 import mj_export_core as mjx
+import mj_catalog
 
 
 SETTINGS_PATH = os.path.join(SCRIPT_DIR, 'settings.json')
@@ -877,6 +878,9 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         self._busy_return_index = 0
         self._task_start = 0.0
         self.last_scanned_dir = ''
+        self.catalog_path = ''
+        self.catalog_info = {}
+        self.toc_in_memory = True
 
         self._load_settings()
         self._build_ui()
@@ -1144,6 +1148,24 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
             btn.clicked.connect(handler)
             quick_lay.addWidget(btn, idx // 3, idx % 3)
         lay.addWidget(quick_box)
+
+        cat_box = QtWidgets.QGroupBox('Library Catalogue Database')
+        cat_lay = QtWidgets.QHBoxLayout(cat_box)
+        self.lbl_catalog = QtWidgets.QLabel(
+            'No catalogue yet — it is built automatically on the first scan and reused on every later start.'
+        )
+        self.lbl_catalog.setWordWrap(True)
+        self.lbl_catalog.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        btn_cat_open = QtWidgets.QPushButton('Open Catalogue DB')
+        btn_cat_open.setToolTip('Open the catalogue .sqlite file (books, categories, table of contents)')
+        btn_cat_open.clicked.connect(self._open_catalog_db)
+        btn_cat_rebuild = QtWidgets.QPushButton('Rebuild Catalogue')
+        btn_cat_rebuild.setToolTip('Re-read every .mjbz file and refresh the catalogue')
+        btn_cat_rebuild.clicked.connect(lambda: self.start_scan_library(rebuild_catalog=True))
+        cat_lay.addWidget(self.lbl_catalog, 1)
+        cat_lay.addWidget(btn_cat_open)
+        cat_lay.addWidget(btn_cat_rebuild)
+        lay.addWidget(cat_box)
 
         split = QtWidgets.QSplitter(Qt.Horizontal)
         self.tbl_dash_cats = self._make_readonly_table(['Category (Root / Leaf)', 'Books'])
@@ -1732,6 +1754,13 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         snapshot = list(books)
 
         def job(emit_prog):
+            if 'table_of_contents' in opts.sections and self.catalog_path and not self.toc_in_memory:
+                mj_catalog.attach_toc(
+                    snapshot,
+                    self.catalog_path,
+                    progress_cb=lambda d, tot, msg: emit_prog(d, tot, msg),
+                    cancel_event=self.cancel_event,
+                )
             return mjx.run_export(
                 snapshot, opts, progress_cb=emit_prog, cancel_event=self.cancel_event
             )
@@ -2195,6 +2224,33 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         os.makedirs(out_dir, exist_ok=True)
         self._open_path(out_dir)
 
+    def _update_catalog_label(self):
+        if not hasattr(self, 'lbl_catalog'):
+            return
+        info = getattr(self, 'catalog_info', {}) or {}
+        path = info.get('path') or getattr(self, 'catalog_path', '')
+        if path and os.path.isfile(path):
+            size_mb = os.path.getsize(path) / (1024 * 1024)
+            state = 'loaded from cache' if info.get('source') == 'catalog' else 'built just now'
+            self.lbl_catalog.setText(
+                f'{path}  \u2022  {size_mb:,.0f} MB  \u2022  {len(self.books):,} books  \u2022  {state}'
+            )
+        else:
+            self.lbl_catalog.setText(
+                'No catalogue yet \u2014 it is built automatically on the first scan and reused afterwards.'
+            )
+
+    def _open_catalog_db(self):
+        path = getattr(self, 'catalog_path', '') or (self.catalog_info or {}).get('path', '')
+        if path and os.path.isfile(path):
+            self._open_path(path)
+        else:
+            QtWidgets.QMessageBox.information(
+                self, 'No Catalogue',
+                'The catalogue database does not exist yet. Scan the library once and it will be created '
+                'next to the .mjbz files.'
+            )
+
     def _open_path(self, path):
         if sys.platform.startswith('win'):
             os.startfile(path)
@@ -2278,7 +2334,7 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
         self._log(f'ERROR: {err_msg}')
         QtWidgets.QMessageBox.critical(self, 'Error', err_msg)
 
-    def start_scan_library(self):
+    def start_scan_library(self, rebuild_catalog=False):
         input_dir = self.ed_input_dir.text().strip()
         if not os.path.isdir(input_dir):
             QtWidgets.QMessageBox.warning(self, 'Invalid Folder', f'.mjbz directory not found:\n{input_dir}')
@@ -2289,25 +2345,35 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
 
         def job(emit_prog):
             t0 = time.perf_counter()
-            books = load_library(
+            books, info = mj_catalog.load_or_build(
                 input_dir,
                 workers=workers,
-                include_content=False,
-                include_toc_ids=False,
-                progress_cb=lambda d, tot: emit_prog(d, tot, 'Scanning .mjbz files'),
+                progress_cb=lambda d, tot, msg: emit_prog(d, tot, msg),
                 cancel_event=self.cancel_event,
+                force_rebuild=rebuild_catalog,
             )
-            return books, time.perf_counter() - t0
+            return books, time.perf_counter() - t0, info
 
-        self._run_task(
-            'Scanning .mjbz Library',
-            job,
-            self._on_scan_complete,
-            detail=f'Reading .mjbz files from {input_dir} …',
-        )
+        if rebuild_catalog:
+            self._run_task(
+                'Rebuilding Library Catalogue',
+                job,
+                self._on_scan_complete,
+                detail=f'Re-reading every .mjbz file in {input_dir} …',
+            )
+        else:
+            self._run_task(
+                'Loading Library',
+                job,
+                self._on_scan_complete,
+                detail=f'Using the catalogue for {input_dir} (first run builds it) …',
+            )
 
     def _on_scan_complete(self, payload):
-        books, elapsed = payload
+        books, elapsed, info = payload
+        self.catalog_info = info or {}
+        self.catalog_path = self.catalog_info.get('path', '')
+        self.toc_in_memory = self.catalog_info.get('source') != 'catalog'
         self.books = books
         self.book_by_id = {b['book_id']: b for b in books}
 
@@ -2340,7 +2406,15 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
 
         self.apply_book_filters()
         self._ce_update_summary()
-        msg = f'Loaded {len(books):,} books ({total_headings:,} headings) in {elapsed:.2f}s'
+        self._update_catalog_label()
+        if info and info.get('source') == 'catalog':
+            msg = (f'Loaded {len(books):,} books ({total_headings:,} headings) from the catalogue '
+                   f'in {elapsed:.2f}s — no rescan needed')
+        elif info and info.get('cancelled'):
+            msg = f'Catalogue build cancelled after {len(books):,} books'
+        else:
+            msg = (f'Catalogue built for {len(books):,} books ({total_headings:,} headings) '
+                   f'in {elapsed:.2f}s — next launches load instantly')
         self._set_busy(False, msg)
         self._log(msg)
 
@@ -2747,6 +2821,8 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
             return
         book = dict(self.selected_book)
         book['pages'] = list(self.selected_book_pages)
+        if self.catalog_path and not book.get('table_of_contents'):
+            mj_catalog.attach_toc([book], self.catalog_path)
         safe = sanitize_filename(book.get('book_title') or book.get('book_id'))
         out_dir = self.ed_output_dir.text().strip()
         os.makedirs(out_dir, exist_ok=True)
@@ -2869,6 +2945,15 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
             if keywords:
                 source_books = filter_books(source_books, keywords=keywords, scope='all')
 
+            if (self.catalog_path and not self.toc_in_memory and not inc_toc_ids
+                    and (want_meta or want_jsonl or want_csv)):
+                mj_catalog.attach_toc(
+                    source_books,
+                    self.catalog_path,
+                    progress_cb=lambda d, tot, msg: emit_prog(d, tot, msg),
+                    cancel_event=self.cancel_event,
+                )
+
             if self.cancel_event.is_set():
                 return 'Batch extraction cancelled.'
 
@@ -2944,6 +3029,13 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
 
         def job(emit_prog):
             t0 = time.perf_counter()
+            if self.catalog_path and not self.toc_in_memory:
+                mj_catalog.attach_toc(
+                    source_books,
+                    self.catalog_path,
+                    progress_cb=lambda d, tot, msg: emit_prog(d, tot, msg),
+                    cancel_event=self.cancel_event,
+                )
             stats = export_html_folders(
                 source_books,
                 output_dir=out_dir,
@@ -3082,6 +3174,27 @@ class MaktabaJibreelMainWindow(QtWidgets.QMainWindow):
                 return
 
         if not is_content:
+            if self.catalog_path and os.path.isfile(self.catalog_path) and not self.toc_in_memory:
+                catalog_path = self.catalog_path
+
+                def job(emit_prog):
+                    t0 = time.perf_counter()
+                    hits = mj_catalog.search_toc(
+                        catalog_path,
+                        query=query,
+                        limit=limit,
+                        case_sensitive=case_sens,
+                        use_regex=use_regex,
+                        category=cat,
+                        progress_cb=lambda d, tot, msg: emit_prog(d, tot, msg),
+                        cancel_event=self.cancel_event,
+                    )
+                    return hits, time.perf_counter() - t0, query
+
+                self._run_task('Searching Catalogue Headings', job, self._on_search_done,
+                               detail='Querying the catalogue database …')
+                return
+
             t0 = time.perf_counter()
             rx = re.compile(query, 0 if case_sens else re.IGNORECASE) if use_regex else None
             needle = query if case_sens else query.lower()

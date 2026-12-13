@@ -21,6 +21,7 @@ a = Analysis(
     datas=[],
     hiddenimports=[
         'mj_export_core',
+        'mj_catalog',
         'extract_mjbz_json',
         # Optional exporters use __import__(), so PyInstaller must be told about them
         'openpyxl',

@@ -11,6 +11,7 @@ Fast multi-threaded extraction suite (PySide6 GUI + Python CLI) for `.mjbz` SQLi
 | `bismillah Extract all maktaba jibreel data into Folder file.py` | Full-featured PySide6 (Qt 6) desktop GUI application with 10 modules |
 | `extract_mjbz_json.py` | Core multi-threaded extraction engine & CLI tool |
 | `mj_export_core.py` | Selective multi-format export engine (books / sections / fields / CSV-JSON-XLSX-SQLite-XML-YAML-HTML-MD-TXT-Parquet) |
+| `mj_catalog.py` | Persistent library catalogue (single fast SQLite index, ~0.9 s startup) |
 | `MaktabaJibreelExtract.spec` | PyInstaller build recipe for the standalone Windows executable |
 | `build_exe.ps1` | One-command EXE builder (installs PyInstaller, builds to `<repo>/dist`, runs `--selftest`) |
 | `assets/maktaba_jibreel.ico` | Application / executable icon |
@@ -84,6 +85,34 @@ Rebuild from source:
 ```powershell
 powershell -ExecutionPolicy Bypass -File "books\Maktaba Jibreel Data Extract Software\build_exe.ps1"
 ```
+
+## Library Catalogue Database (fast startup)
+
+Scanning 5,181 `.mjbz` files takes ~11 seconds, so the app keeps a single, well-structured SQLite
+catalogue beside the books and loads from it instead (~0.9 s).
+
+`books/maktaba_jibreel_catalog.sqlite` (shipped in this repository via **Git LFS**, ~287 MB):
+
+| Table | Contents |
+| --- | --- |
+| `books` | One row per book: title, author, publisher, language, pages, PDF name, category path, heading count, file size/mtime, pre-rendered TOC JSON |
+| `book_categories` | Ordered category hierarchy for every book (`mjcn`, `name`, `p_mjcn`, `sort_key`) |
+| `toc` | Every heading with its page number (`title_id`, `parent_id`, `sort_key`) — 1,245,625 rows |
+| `raw_information` | Untouched `Information(Key, Value)` pairs |
+| `catalog_meta` | Schema version, library fingerprint, build time, counts |
+| `library_overview` | View joining the most useful book columns with TOC entry counts |
+
+Query it directly, e.g. `SELECT book_id, book_title FROM library_overview WHERE author LIKE '%...%';`
+or open it with [DB Browser for SQLite](https://sqlitebrowser.org/). Use **Open Catalogue DB** on the
+Dashboard.
+
+- **When is it rebuilt?** Automatically when the `.mjbz` folder changes (file count or total size differs),
+  when files are edited in place, or when you click **Rebuild Catalogue**. A cloned/downloaded library
+  reuses the shipped catalogue because file sizes match.
+- **Where does it live?** Next to the `.mjbz` files; if that folder is read-only it falls back to the
+  application folder.
+- Full page text is **not** copied into the catalogue (that would add gigabytes) — it is still read on
+  demand from each `.mjbz` file so the single-book reader, content search and page exports keep working.
 
 ## CLI Usage (`extract_mjbz_json.py`)
 

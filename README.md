@@ -50,12 +50,14 @@ Maktaba-Jibreel-Andriod-Version-With-Books-and-info/
 │   └── MaktabaJibreelExtract.exe                                        # Same build (Git LFS)
 └── books/
     ├── 101.mjbz ... (5,181 SQLite .mjbz book databases)
+    ├── maktaba_jibreel_catalog.sqlite                                   # Fast library catalogue (Git LFS)
     └── Maktaba Jibreel Data Extract Software/
         ├── README.md
         ├── requirements.txt                                                 # PySide6 + openpyxl + PyYAML
         ├── settings.json                                                    # Saved GUI paths, theme & reader settings
         ├── bismillah Extract all maktaba jibreel data into Folder file.py   # PySide6 Desktop GUI Application (10 Modules)
         ├── mj_export_core.py                                                # Selective multi-format export engine
+        ├── mj_catalog.py                                                    # Persistent library catalogue (fast startup)
         ├── extract_mjbz_json.py                                             # Core Multi-Threaded Engine & CLI
         ├── bismillah.py                                                     # CLI Shortcut: Categorized HTML Export
         ├── copy only fatawa and fiqh files of pdf.py                        # CLI Shortcut: Fatawa/Fiqh PDF Copier
