@@ -11,9 +11,25 @@
 <script>
 try {
   var s = JSON.parse(localStorage.getItem('mjb-settings') || '{}');
-  var t = s.theme || 'system';
-  var dark = t === 'dark' || (t === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  var dark = s.theme === 'dark';
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  var FONTS = {
+    calibri: '"Calibri", "Segoe UI", Tahoma, "Noto Naskh Arabic", "Noto Nastaliq Urdu", Arial, sans-serif',
+    segoe: '"Segoe UI", Calibri, Tahoma, "Noto Naskh Arabic", "Noto Nastaliq Urdu", Arial, sans-serif',
+    arial: 'Arial, "Segoe UI", Tahoma, "Noto Naskh Arabic", "Noto Nastaliq Urdu", sans-serif',
+    tahoma: 'Tahoma, "Segoe UI", Calibri, "Noto Naskh Arabic", "Noto Nastaliq Urdu", Arial, sans-serif',
+    verdana: 'Verdana, "Segoe UI", Tahoma, "Noto Naskh Arabic", "Noto Nastaliq Urdu", Arial, sans-serif',
+    times: '"Times New Roman", "Noto Naskh Arabic", "Noto Nastaliq Urdu", "Segoe UI", serif',
+    georgia: 'Georgia, "Noto Naskh Arabic", "Noto Nastaliq Urdu", "Segoe UI", serif',
+    cambria: 'Cambria, "Noto Naskh Arabic", "Noto Nastaliq Urdu", "Segoe UI", serif',
+    consolas: 'Consolas, "Courier New", "Noto Naskh Arabic", "Noto Nastaliq Urdu", monospace',
+    nastaliq: '"Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Urdu Typesetting", "Noto Naskh Arabic", Calibri, "Segoe UI", serif',
+    naskh: '"Noto Naskh Arabic", "Noto Nastaliq Urdu", "Urdu Typesetting", Calibri, "Segoe UI", Tahoma, serif'
+  };
+  var f = FONTS[s.font] || FONTS.calibri;
+  ['--font-ui', '--font-ur', '--font-naskh', '--reader-font'].forEach(function (p) {
+    document.documentElement.style.setProperty(p, f);
+  });
 } catch (e) {}
 </script>
 <link rel="stylesheet" href="styles.css">
@@ -78,7 +94,12 @@ try {
 </header>
 
 <main id="view" class="view" tabindex="-1">
-  <div class="wrap"><div class="loading"><span class="spinner"></span> Loading library…</div></div>
+  <div class="wrap">
+    <div class="loading-card" role="status" aria-live="polite">
+      <div class="loading-head"><span class="spinner"></span><div><b>Loading library…</b><span class="muted">Preparing 813 books and the Q&amp;A dataset.</span></div></div>
+      <div class="progress-track loading-track"><div class="progress-fill progress-indeterminate"></div></div>
+    </div>
+  </div>
 </main>
 
 <footer class="footer">

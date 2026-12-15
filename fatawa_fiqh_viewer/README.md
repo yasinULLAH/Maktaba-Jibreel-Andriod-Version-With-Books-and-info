@@ -29,7 +29,7 @@ python -m http.server 8000
 | **Saved** | Favorite books and page bookmarks stored in `localStorage`. Open, remove, clear all, export backup. |
 | **Stats** | Category, sub-category, series, author, publisher and text/PDF coverage charts; longest books and books with most headings. |
 | **Tools** | Export library metadata as JSON or CSV, export saved items backup, copy a text summary, show rebuild commands. |
-| **Settings** | Light/dark/system theme, reading font, text size, line height, reading layout, books per page, keyboard shortcuts and dataset notes. |
+| **Settings** | Light (default) or dark theme, app-wide font (default: Calibri; also Segoe UI, Arial, Tahoma, Verdana, Times New Roman, Georgia, Cambria, Consolas, Nastaliq, Naskh) that changes the whole app and reader, text size, line height, reading layout, books per page, keyboard shortcuts and dataset notes. |
 | **Keyboard** | `←` next page, `→` previous page in the reader (RTL order), `Esc` clear in-book search, `/` open search page. |
 
 ## Data Files

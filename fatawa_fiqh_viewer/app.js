@@ -145,8 +145,29 @@
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
   }
 
-  const DEFAULT_SETTINGS = { theme: 'system', readerFont: 'nastaliq', fontSize: 22, lineHeight: 2, perPage: 24, readerMode: 'single' };
-  let settings = Object.assign({}, DEFAULT_SETTINGS, readLS('mjb-settings', {}));
+  const APP_FONTS = [
+    { id: 'calibri', label: 'Calibri', css: '"Calibri", "Segoe UI", Tahoma, "Noto Naskh Arabic", "Noto Nastaliq Urdu", Arial, sans-serif' },
+    { id: 'segoe', label: 'Segoe UI', css: '"Segoe UI", Calibri, Tahoma, "Noto Naskh Arabic", "Noto Nastaliq Urdu", Arial, sans-serif' },
+    { id: 'arial', label: 'Arial', css: 'Arial, "Segoe UI", Tahoma, "Noto Naskh Arabic", "Noto Nastaliq Urdu", sans-serif' },
+    { id: 'tahoma', label: 'Tahoma', css: 'Tahoma, "Segoe UI", Calibri, "Noto Naskh Arabic", "Noto Nastaliq Urdu", Arial, sans-serif' },
+    { id: 'verdana', label: 'Verdana', css: 'Verdana, "Segoe UI", Tahoma, "Noto Naskh Arabic", "Noto Nastaliq Urdu", Arial, sans-serif' },
+    { id: 'times', label: 'Times New Roman', css: '"Times New Roman", "Noto Naskh Arabic", "Noto Nastaliq Urdu", "Segoe UI", serif' },
+    { id: 'georgia', label: 'Georgia', css: 'Georgia, "Noto Naskh Arabic", "Noto Nastaliq Urdu", "Segoe UI", serif' },
+    { id: 'cambria', label: 'Cambria', css: 'Cambria, "Noto Naskh Arabic", "Noto Nastaliq Urdu", "Segoe UI", serif' },
+    { id: 'consolas', label: 'Consolas', css: 'Consolas, "Courier New", "Noto Naskh Arabic", "Noto Nastaliq Urdu", monospace' },
+    { id: 'nastaliq', label: 'Nastaliq (Urdu)', css: '"Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Urdu Typesetting", "Noto Naskh Arabic", Calibri, "Segoe UI", serif' },
+    { id: 'naskh', label: 'Naskh (Urdu)', css: '"Noto Naskh Arabic", "Noto Nastaliq Urdu", "Urdu Typesetting", Calibri, "Segoe UI", Tahoma, serif' }
+  ];
+  const DEFAULT_SETTINGS = { theme: 'light', font: 'calibri', fontSize: 22, lineHeight: 2, perPage: 24, readerMode: 'single' };
+  var storedSettings = readLS('mjb-settings', {});
+  if (storedSettings && typeof storedSettings === 'object') {
+    if (!storedSettings.font && storedSettings.readerFont) {
+      storedSettings.font = storedSettings.readerFont === 'nastaliq' ? 'nastaliq' : (storedSettings.readerFont === 'naskh' ? 'naskh' : 'calibri');
+    }
+    if (storedSettings.theme === 'system') storedSettings.theme = 'light';
+  }
+  let settings = Object.assign({}, DEFAULT_SETTINGS, storedSettings || {});
+  if (!APP_FONTS.some(function (f) { return f.id === settings.font; })) settings.font = 'calibri';
   let favorites = new Set(readLS('mjb-favorites', []));
   let bookmarks = readLS('mjb-bookmarks', []);
   if (!Array.isArray(bookmarks)) bookmarks = [];
@@ -156,14 +177,17 @@
   if (!progress || typeof progress !== 'object') progress = {};
 
   function applySettings() {
-    document.body.dataset.readerFont = settings.readerFont || 'nastaliq';
+    var preset = APP_FONTS.filter(function (f) { return f.id === settings.font; })[0] || APP_FONTS[0];
+    ['--font-ui', '--font-ur', '--font-naskh', '--reader-font'].forEach(function (prop) {
+      document.documentElement.style.setProperty(prop, preset.css);
+    });
+    document.body.dataset.readerFont = preset.id;
     document.documentElement.style.setProperty('--reader-size', Number(settings.fontSize || 22) + 'px');
     document.documentElement.style.setProperty('--reader-line', String(settings.lineHeight || 2));
     applyTheme();
   }
   function applyTheme() {
-    var t = settings.theme || 'system';
-    var dark = t === 'dark' || (t === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    var dark = settings.theme === 'dark';
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     var btn = $('#theme-btn');
     if (btn) {
@@ -175,7 +199,7 @@
   if (window.matchMedia) {
     try {
       window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
-        if (settings.theme === 'system') applyTheme();
+        if (settings.theme === 'system') { settings.theme = 'light'; applyTheme(); }
       });
     } catch (e) {}
   }
@@ -370,6 +394,19 @@
   }
 
   // ---------- reusable HTML ----------
+  function loadingHtml(title, sub, opts) {
+    opts = opts || {};
+    return '<div class="wrap' + (opts.narrow ? ' wrap-narrow' : '') + '">' +
+      '<div class="loading-card" role="status" aria-live="polite">' +
+        '<div class="loading-head"><span class="spinner"></span><div>' +
+          '<b>' + esc(title || 'Loading…') + '</b>' +
+          (sub ? '<span class="muted">' + esc(sub) + '</span>' : '') +
+        '</div></div>' +
+        '<div class="progress-track loading-track"><div class="progress-fill progress-indeterminate"></div></div>' +
+      '</div>' +
+    '</div>';
+  }
+
   function barsHtml(items, opts) {
     opts = opts || {};
     if (!items.length) return '<div class="empty">No data</div>';
@@ -869,8 +906,8 @@
     if (!d.query) { area.innerHTML = ''; return; }
     if (d.running) {
       var pct = d.total ? Math.round((d.done / d.total) * 100) : 0;
-      area.innerHTML = '<div class="progress-box">' +
-        '<div class="row" style="justify-content:space-between"><b>Scanning book texts…</b><span class="muted" id="deep-progress-text">' + d.done + ' / ' + d.total + ' books · ' + d.hits.length + ' matches</span></div>' +
+      area.innerHTML = '<div class="progress-box" role="status" aria-live="polite">' +
+        '<div class="row" style="justify-content:space-between"><b class="row" style="gap:8px"><span class="spinner spinner-sm"></span> Scanning book texts…</b><span class="muted" id="deep-progress-text">' + d.done + ' / ' + d.total + ' books · ' + pct + '% · ' + d.hits.length + ' matches</span></div>' +
         '<div class="progress-track"><div class="progress-fill" id="deep-progress-fill" style="width:' + pct + '%"></div></div>' +
         '<div class="row" style="justify-content:space-between"><span class="muted">Searching for “' + esc(d.query) + '”</span><button class="btn btn-sm btn-danger" type="button" data-act="deep-cancel">Cancel</button></div>' +
         '</div>';
@@ -959,8 +996,9 @@
     var d = state.deep;
     var fill = $('#deep-progress-fill');
     var txt = $('#deep-progress-text');
-    if (fill) fill.style.width = (d.total ? Math.round((d.done / d.total) * 100) : 0) + '%';
-    if (txt) txt.textContent = d.done + ' / ' + d.total + ' books · ' + d.hits.length + ' matches';
+    var pct = d.total ? Math.round((d.done / d.total) * 100) : 0;
+    if (fill) fill.style.width = pct + '%';
+    if (txt) txt.textContent = d.done + ' / ' + d.total + ' books · ' + pct + '% · ' + d.hits.length + ' matches';
   }
 
   // ---------- BOOK READER ----------
@@ -971,7 +1009,7 @@
       $('#view').innerHTML = '<div class="wrap"><div class="empty"><b>Book not found</b>This book ID is not in the dataset. <a class="btn btn-sm" href="#/library">Back to library</a></div></div>';
       return;
     }
-    $('#view').innerHTML = '<div class="wrap"><div class="loading"><span class="spinner"></span> Loading book…</div></div>';
+    $('#view').innerHTML = loadingHtml('Loading book…', meta.title ? meta.title + ' · preparing table of contents and pages' : 'Book ' + id + ' · preparing table of contents and pages');
     var book;
     try {
       book = await loadBook(id);
@@ -1503,6 +1541,9 @@
   }
 
   async function renderQAList(route, seq) {
+    if (!QA_INDEX) {
+      $('#view').innerHTML = loadingHtml('Loading Q&A dataset…', 'Loading the index of 71,673 question and answer pairs from 327 books. This can take a moment on first open.');
+    }
     try { await loadQaIndex(); } catch (err) {
       if (seq !== routeSeq) return;
       $('#view').innerHTML = '<div class="wrap"><div class="empty"><b>Q&amp;A data is missing</b>' + esc(err.message) + '. Run <code>python build_qa_viewer_data.py</code> inside <code>fatawa_fiqh_viewer</code>, then reload.</div></div>';
@@ -1570,9 +1611,9 @@
     var status = d.running
       ? 'Scanning full Q&amp;A text: ' + nf(d.done) + ' / ' + nf(d.total) + ' books (' + pct + '%)'
       : (d.cancelled ? 'Search cancelled' : 'Search finished') + ' · ' + nf(d.hits.length) + ' matches' + (d.limitHit ? ' (limit 300 reached)' : '') + ' · ' + d.elapsed.toFixed(1) + 's';
-    area.innerHTML = '<div class="panel" style="margin-bottom:12px">' +
+    area.innerHTML = '<div class="panel" style="margin-bottom:12px" role="status" aria-live="polite">' +
       '<div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
-        '<div><b>Deep Q&amp;A search:</b> "' + esc(d.query) + '"<div class="muted" style="margin-top:2px">' + status + '</div></div>' +
+        '<div><b class="row" style="gap:8px">' + (d.running ? '<span class="spinner spinner-sm"></span>' : '') + 'Deep Q&amp;A search:</b> "' + esc(d.query) + '"<div class="muted" style="margin-top:2px">' + status + '</div></div>' +
         '<div class="row">' +
           (d.running
             ? '<button class="btn btn-sm btn-danger" type="button" data-act="qa-deep-cancel">' + icon('close') + ' Cancel</button>'
@@ -1673,7 +1714,7 @@
   async function renderQADetail(route, seq) {
     var id = decodeURIComponent(route.id || '');
     var bookId = parseQaBookId(id);
-    $('#view').innerHTML = '<div class="wrap wrap-narrow"><div class="loading"><span class="spinner"></span> Loading Q&amp;A pair…</div></div>';
+    $('#view').innerHTML = loadingHtml('Loading Q&A pair…', 'Opening pair ' + id + ' and its source book data.', { narrow: true });
     var map;
     try { map = await loadQaBook(bookId); } catch (err) {
       if (seq !== routeSeq) return;
@@ -1902,20 +1943,16 @@
     var s = INDEX.stats || {};
     $('#view').innerHTML =
       '<div class="wrap wrap-narrow">' +
-        '<div class="page-head"><div><h1>Settings &amp; about</h1><p>Change the theme, reading font and page size. All settings stay in this browser.</p></div></div>' +
+        '<div class="page-head"><div><h1>Settings &amp; about</h1><p>Change the theme, app font and page size. All settings stay in this browser.</p></div></div>' +
         '<div class="stack">' +
           '<div class="panel">' +
             '<h2>' + icon('settings') + ' Appearance &amp; reading</h2>' +
-            '<div class="setting-row"><label>Theme<small>Light, dark or follow your device</small></label><div class="seg">' +
+            '<div class="setting-row"><label>Theme<small>Light or dark</small></label><div class="seg">' +
               '<button type="button" class="' + (settings.theme === 'light' ? 'on' : '') + '" data-act="set-theme" data-value="light">Light</button>' +
               '<button type="button" class="' + (settings.theme === 'dark' ? 'on' : '') + '" data-act="set-theme" data-value="dark">Dark</button>' +
-              '<button type="button" class="' + (settings.theme === 'system' ? 'on' : '') + '" data-act="set-theme" data-value="system">System</button>' +
             '</div></div>' +
-            '<div class="setting-row"><label>Reading font<small>Urdu Nastaliq, Naskh, or interface font</small></label><div class="seg">' +
-              '<button type="button" class="' + (settings.readerFont === 'nastaliq' ? 'on' : '') + '" data-act="set-reader-font" data-value="nastaliq">Nastaliq</button>' +
-              '<button type="button" class="' + (settings.readerFont === 'naskh' ? 'on' : '') + '" data-act="set-reader-font" data-value="naskh">Naskh</button>' +
-              '<button type="button" class="' + (settings.readerFont === 'system' ? 'on' : '') + '" data-act="set-reader-font" data-value="system">System</button>' +
-            '</div></div>' +
+            '<div class="setting-row"><label for="set-app-font">App font<small>Changes the font of the whole app and reader (default: Calibri)</small></label>' +
+              '<select id="set-app-font" class="select" style="width:190px">' + APP_FONTS.map(function (f) { return '<option value="' + esc(f.id) + '"' + (settings.font === f.id ? ' selected' : '') + '>' + esc(f.label) + '</option>'; }).join('') + '</select></div>' +
             '<div class="setting-row"><label>Text size<small>Page text size in the reader</small></label><div class="row"><input id="set-font-size" type="range" min="16" max="36" step="1" value="' + esc(settings.fontSize) + '" aria-label="Text size"><span id="set-font-size-val" class="muted" style="min-width:40px;text-align:right">' + esc(settings.fontSize) + 'px</span></div></div>' +
             '<div class="setting-row"><label for="set-line-height">Line height<small>Spacing between lines in the reader</small></label><select id="set-line-height" class="select" style="width:120px">' +
               [1.6, 1.8, 2, 2.2, 2.5].map(function (v) { return '<option value="' + v + '"' + (Number(settings.lineHeight) === v ? ' selected' : '') + '>' + v + '</option>'; }).join('') +
@@ -1955,6 +1992,13 @@
         '</div>' +
       '</div>';
 
+    var appFont = $('#set-app-font');
+    if (appFont) appFont.addEventListener('change', function () {
+      settings.font = appFont.value;
+      saveSettings();
+      var preset = APP_FONTS.filter(function (f) { return f.id === settings.font; })[0];
+      toast('App font set to ' + (preset ? preset.label : 'Calibri') + '.', 'ok');
+    });
     var size = $('#set-font-size');
     if (size) size.addEventListener('input', function () {
       settings.fontSize = Number(size.value);
@@ -2276,10 +2320,10 @@
       return;
     }
     if (act === 'set-reader-font') {
-      settings.readerFont = el.dataset.value;
+      settings.font = el.dataset.value === 'system' ? 'calibri' : el.dataset.value;
       saveSettings();
-      $$('[data-act="set-reader-font"]').forEach(function (b) { b.classList.toggle('on', b.dataset.value === settings.readerFont); });
-      toast('Reading font updated.', 'ok');
+      if (state.route && state.route.name === 'settings') renderSettings();
+      toast('App font updated.', 'ok');
       return;
     }
     if (act === 'reset-settings') {
