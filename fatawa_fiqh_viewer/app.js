@@ -54,12 +54,62 @@
       .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
       .replace(/\u0640/g, '')
       .replace(/[أإآٱ]/g, 'ا')
-      .replace(/ى/g, 'ي')
-      .replace(/ة/g, 'ه')
+      .replace(/[كک]/g, 'ک')
+      .replace(/[یيىئ]/g, 'ي')
+      .replace(/[ةہھه]/g, 'ه')
       .replace(/ؤ/g, 'و')
-      .replace(/ئ/g, 'ي')
+      .replace(/[٠-٩۰-۹]/g, function (ch) { var c = ch.charCodeAt(0); return String(c >= 0x06F0 ? c - 0x06F0 : c - 0x0660); })
+      .replace(/[،۔؛؟!٬٫«»“”‘’()\[\]{}<>.,:;'"\-–—_\/\\|]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+  }
+
+  function queryTokens(q) {
+    var n = norm(q);
+    return n ? n.split(' ').filter(function (t) { return t.length > 0; }) : [];
+  }
+
+  function hasAllTokens(hay, tokens) {
+    for (var i = 0; i < tokens.length; i++) {
+      if (hay.indexOf(tokens[i]) === -1) return false;
+    }
+    return true;
+  }
+
+  function bookRelevance(b, tokens, nq) {
+    var score = 0;
+    var title = norm(b.title || '');
+    var author = norm(b.author || '');
+    var category = norm(b.category || '');
+    var publisher = norm(b.publisher || '');
+    var pdf = norm(b.pdf_filename || '');
+    var id = String(b.id || '');
+    var hay = norm([id, b.title, b.author, b.publisher, b.category, b.pdf_filename].join(' '));
+    if (!hasAllTokens(hay, tokens)) return 0;
+    if (title.indexOf(nq) !== -1) score += 80;
+    if (id === nq) score += 100;
+    tokens.forEach(function (t) {
+      score += countToken(title, t, 6) * 8;
+      score += countToken(author, t, 4) * 3;
+      score += countToken(category, t, 4) * 2;
+      score += countToken(publisher, t, 3) * 2;
+      score += countToken(pdf, t, 3) * 1;
+    });
+    if (tokens.every(function (t) { return title.indexOf(t) !== -1; })) score += 40;
+    if (tokens.every(function (t) { return category.indexOf(t) !== -1; })) score += 10;
+    return score;
+  }
+
+  function countToken(hay, token, cap) {
+    var count = 0, pos = 0;
+    while (true) {
+      var idx = hay.indexOf(token, pos);
+      if (idx === -1) break;
+      count++;
+      pos = idx + token.length;
+      if (cap && count >= cap) break;
+    }
+    return count;
   }
 
   // Normalize while keeping a map from each normalized char to its original index.
@@ -74,12 +124,15 @@
       // Skip diacritics / tatweel.
       if ((code >= 0x064B && code <= 0x065F) || code === 0x0670 || (code >= 0x06D6 && code <= 0x06ED) || code === 0x0640) continue;
       if (ch === 'أ' || ch === 'إ' || ch === 'آ' || ch === 'ٱ') ch = 'ا';
-      else if (ch === 'ى') ch = 'ي';
-      else if (ch === 'ة') ch = 'ه';
+      else if (ch === 'ى' || ch === 'ي' || ch === 'ئ') ch = 'ي';
+      else if (ch === 'ة' || ch === 'ہ' || ch === 'ھ' || ch === 'ه') ch = 'ه';
+      else if (ch === 'ك' || ch === 'ک') ch = 'ک';
       else if (ch === 'ؤ') ch = 'و';
-      else if (ch === 'ئ') ch = 'ي';
       else ch = ch.toLowerCase();
-      if (/\s/.test(ch)) {
+      var dcode = ch.charCodeAt(0);
+      if (dcode >= 0x0660 && dcode <= 0x0669) ch = String(dcode - 0x0660);
+      else if (dcode >= 0x06F0 && dcode <= 0x06F9) ch = String(dcode - 0x06F0);
+      if (/[\s،۔؛؟!٬٫«»“”‘’()\[\]{}<>.,:;'"\-–—_\/\\|]/.test(ch)) {
         if (lastSpace) continue;
         ch = ' ';
         lastSpace = true;
@@ -94,27 +147,37 @@
 
   function markAll(str, query) {
     if (!query) return esc(str);
-    var nq = norm(query);
-    if (!nq) return esc(str);
+    var tokens = queryTokens(query);
+    if (!tokens.length) return esc(str);
     var nm = normWithMap(str);
     var nt = nm.text;
     var ranges = [];
-    var pos = 0;
-    while (true) {
-      var idx = nt.indexOf(nq, pos);
-      if (idx === -1) break;
-      var start = nm.map[idx];
-      var endMap = idx + nq.length - 1;
-      var end = endMap < nm.map.length ? nm.map[endMap] + 1 : str.length;
-      ranges.push([start, end]);
-      pos = idx + nq.length;
-      if (ranges.length >= 120) break;
-    }
+    var seen = {};
+    tokens.forEach(function (tok) {
+      var pos = 0;
+      while (ranges.length < 120) {
+        var idx = nt.indexOf(tok, pos);
+        if (idx === -1) break;
+        var start = nm.map[idx];
+        var endMap = idx + tok.length - 1;
+        var end = endMap < nm.map.length ? nm.map[endMap] + 1 : str.length;
+        var key = start + ':' + end;
+        if (!seen[key]) { seen[key] = 1; ranges.push([start, end]); }
+        pos = idx + tok.length;
+      }
+    });
     if (!ranges.length) return esc(str);
+    ranges.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    var merged = [];
+    ranges.forEach(function (r) {
+      var last = merged[merged.length - 1];
+      if (last && r[0] <= last[1]) { if (r[1] > last[1]) last[1] = r[1]; }
+      else merged.push([r[0], r[1]]);
+    });
     var html = '';
     var cursor = 0;
-    for (var r = 0; r < ranges.length; r++) {
-      var a = ranges[r][0], b = ranges[r][1];
+    for (var r = 0; r < merged.length; r++) {
+      var a = merged[r][0], b = merged[r][1];
       if (a < cursor) continue;
       html += esc(str.slice(cursor, a)) + '<mark>' + esc(str.slice(a, b)) + '</mark>';
       cursor = b;
@@ -123,18 +186,25 @@
     return html;
   }
 
-  function makeSnippet(text, nq, radius) {
+  function makeSnippet(text, query, radius) {
     radius = radius || 95;
     var nm = normWithMap(text);
     var nt = nm.text;
-    var nqN = norm(nq);
-    var idx = nt.indexOf(nqN);
-    if (idx === -1) idx = 0;
+    var nq = norm(query);
+    var idx = nt.indexOf(nq);
+    if (idx === -1) {
+      var best = -1;
+      queryTokens(query).forEach(function (tok) {
+        var i = nt.indexOf(tok);
+        if (i !== -1 && (best === -1 || i < best)) best = i;
+      });
+      idx = best === -1 ? 0 : best;
+    }
     var start = nm.map[Math.max(0, idx - radius)] || 0;
-    var endIdx = Math.min(nm.map.length - 1, idx + nqN.length + radius);
+    var endIdx = Math.min(nm.map.length - 1, idx + Math.max(1, nq.length) + radius);
     var end = nm.map[endIdx] != null ? nm.map[endIdx] + 1 : text.length;
     var piece = (start > 0 ? '… ' : '') + text.slice(start, end) + (end < text.length ? ' …' : '');
-    return markAll(piece, nq);
+    return markAll(piece, query);
   }
 
   // ---------- storage ----------
@@ -464,12 +534,15 @@
     lib: { q: '', cat: '', sub: '', series: '', text: 'all', sort: 'id', page: 1 },
     reader: {
       bookId: null, data: null, index: 0, sideTab: 'toc', query: '',
-      matches: null, qa: null, qaLimit: 60, sideFilter: '', tocFilter: '', pageFilter: ''
+      matches: null, searchShown: 40, searchTotal: 0, qa: null, qaLimit: 60, sideFilter: '', tocFilter: '', pageFilter: ''
     },
-    deep: { running: false, cancel: false, query: '', nq: '', done: 0, total: BOOKS.length, hits: [], booksHit: new Set(), limitHit: false, cancelled: false, elapsed: 0, hasRun: false },
+    deep: { running: false, cancel: false, query: '', nq: '', done: 0, total: BOOKS.length, hits: [], booksHit: new Set(), limitHit: false, cancelled: false, elapsed: 0, hasRun: false, shown: 20 },
     searchQuery: '',
+    metaMatches: [],
+    metaLimit: 20,
+    metaQuery: '',
     qa: { q: '', cat: '', book: '', sort: 'order', page: 1 },
-    qaDeep: { running: false, cancel: false, query: '', nq: '', done: 0, total: 0, hits: [], booksHit: new Set(), limitHit: false, cancelled: false, elapsed: 0, hasRun: false },
+    qaDeep: { running: false, cancel: false, query: '', nq: '', done: 0, total: 0, hits: [], booksHit: new Set(), limitHit: false, cancelled: false, elapsed: 0, hasRun: false, shown: 20 },
     qaDetail: null
   };
 
@@ -770,14 +843,21 @@
       if (f.text === 'text' && len < 1000) return false;
       if (f.text === 'low' && len >= 1000) return false;
       if (f.text === 'pdf' && !b.pdf_filename) return false;
-      if (nq) {
+      var tokens = queryTokens(f.q || '');
+      if (tokens.length) {
         var hay = norm([b.id, b.title, b.author, b.publisher, b.category, b.pdf_filename].join(' '));
-        if (hay.indexOf(nq) === -1) return false;
+        if (!hasAllTokens(hay, tokens)) return false;
       }
       return true;
     });
     var sort = f.sort || 'id';
+    var tokens = queryTokens(f.q || '');
+    var nq = norm(f.q || '');
     out.sort(function (a, b) {
+      if (tokens.length && sort === 'id') {
+        var scoreDiff = bookRelevance(b, tokens, nq) - bookRelevance(a, tokens, nq);
+        if (scoreDiff) return scoreDiff;
+      }
       if (sort === 'title') return String(a.title).localeCompare(String(b.title), 'ur');
       if (sort === 'author') return String(a.author).localeCompare(String(b.author), 'ur') || (Number(a.id) - Number(b.id));
       if (sort === 'pages') return (b.page_count || 0) - (a.page_count || 0);
@@ -838,7 +918,7 @@
     var q = (route.params.get('q') || '').trim();
     state.searchQuery = q;
     if (state.deep.query !== q && !state.deep.running) {
-      state.deep = { running: false, cancel: false, query: q, nq: norm(q), done: 0, total: BOOKS.length, hits: [], booksHit: new Set(), limitHit: false, cancelled: false, elapsed: 0, hasRun: false };
+      state.deep = { running: false, cancel: false, query: q, nq: norm(q), done: 0, total: BOOKS.length, hits: [], booksHit: new Set(), limitHit: false, cancelled: false, elapsed: 0, hasRun: false, shown: 20 };
       if (q) state.deep.hasRun = state.deep.hasRun || false;
     }
     $('#view').innerHTML =
@@ -870,6 +950,23 @@
     renderMetaSearch(q);
     renderDeepArea();
     renderDeepResults();
+
+    var searchInput = $('#search-q');
+    if (searchInput) {
+      searchInput.addEventListener('input', debounce(function () {
+        var val = (searchInput.value || '').trim();
+        state.searchQuery = val;
+        var deepBtn = $('#deep-btn');
+        if (deepBtn) deepBtn.disabled = !val;
+        if (!state.deep.running && state.deep.query !== val) {
+          state.deep = { running: false, cancel: false, query: val, nq: norm(val), done: 0, total: BOOKS.length, hits: [], booksHit: new Set(), limitHit: false, cancelled: false, elapsed: 0, hasRun: false, shown: 20 };
+          renderDeepArea();
+          renderDeepResults();
+        }
+        try { history.replaceState(null, '', val ? '#/search?q=' + encodeURIComponent(val) : '#/search'); } catch (e) {}
+        renderMetaSearch(val);
+      }, 260));
+    }
   }
 
   function renderMetaSearch(q) {
@@ -880,23 +977,31 @@
       if (subEl) subEl.textContent = 'Type a book title, author, publisher, category or book ID above.';
       if (countEl) countEl.textContent = '';
       box.innerHTML = '<div class="empty"><b>Search the Fatawa &amp; Fiqh library</b>Metadata search is instant. Use “Search inside all book texts” to scan every page for a word or phrase.</div>';
+      state.metaMatches = [];
+      state.metaQuery = '';
       return;
     }
+    var tokens = queryTokens(q);
     var nq = norm(q);
     var matches = BOOKS.filter(function (b) {
       var hay = norm([b.id, b.title, b.author, b.publisher, b.category, b.pdf_filename].join(' '));
-      return hay.indexOf(nq) !== -1;
-    });
+      return hasAllTokens(hay, tokens);
+    }).map(function (b) { return { book: b, score: bookRelevance(b, tokens, nq) }; })
+      .sort(function (a, b) { return b.score - a.score || Number(a.book.id) - Number(b.book.id); })
+      .map(function (x) { return x.book; });
     titleEl.textContent = 'Books matching “' + q + '”';
-    if (subEl) subEl.textContent = 'Matched on title, author, publisher, category, PDF name or book ID.';
+    if (subEl) subEl.textContent = 'Ranked by title, author, category, publisher, PDF name and book ID. Metadata search is instant.';
     if (countEl) countEl.textContent = matches.length + ' book' + (matches.length === 1 ? '' : 's');
+    state.metaMatches = matches;
+    if (q !== state.metaQuery) state.metaLimit = 20;
+    state.metaQuery = q;
     if (!matches.length) {
-      box.innerHTML = '<div class="empty"><b>No metadata matches</b>Try fewer words, or run the full text search below.</div>';
+      box.innerHTML = '<div class="empty"><b>No metadata matches</b>Try different words, or run the full text search below.</div>';
       return;
     }
-    var shown = matches.slice(0, 80);
-    box.innerHTML = shown.map(function (b) { return compactBookRow(b, q); }).join('') +
-      (matches.length > shown.length ? '<div class="muted" style="padding:8px 2px">Showing first ' + shown.length + ' of ' + matches.length + ' matches. Add more words to narrow the list.</div>' : '');
+    var shown = Math.min(state.metaLimit, matches.length);
+    box.innerHTML = matches.slice(0, shown).map(function (b) { return compactBookRow(b, q); }).join('') +
+      (matches.length > shown ? '<div class="load-more-row" style="margin-top:10px"><button class="btn btn-sm" type="button" data-act="meta-more">Load more (' + (matches.length - shown) + ' remaining)</button></div>' : '');
   }
 
   function renderDeepArea() {
@@ -927,63 +1032,77 @@
     if (!d.hasRun) { box.innerHTML = ''; return; }
     var hits = d.hits;
     if (!hits.length) {
-      box.innerHTML = '<div class="empty"><b>No full-text matches' + (d.running ? ' yet' : '') + '</b>' + (d.running ? 'Results will appear here when the scan finishes.' : 'No page contains “' + esc(d.query) + '”. Check the spelling or try a shorter word.') + '</div>';
+      box.innerHTML = '<div class="empty"><b>No full-text matches' + (d.running ? ' yet' : '') + '</b>' + (d.running ? 'Results will appear here as the scan continues.' : 'No page contains “' + esc(d.query) + '”. Check the spelling or try a shorter word.') + '</div>';
       return;
     }
-    box.innerHTML = '<div class="section-head"><h2>Page text results</h2><span class="result-count">' + hits.length + ' match' + (hits.length === 1 ? '' : 'es') + ' in ' + d.booksHit.size + ' book' + (d.booksHit.size === 1 ? '' : 's') + '</span></div>' +
-      '<div class="result-list">' + hits.map(function (h) {
+    if (!d.shown) d.shown = 20;
+    var shown = Math.min(d.shown, hits.length);
+    box.innerHTML = '<div class="section-head"><h2>Page text results</h2><span class="result-count">' + hits.length + ' match' + (hits.length === 1 ? '' : 'es') + ' in ' + d.booksHit.size + ' book' + (d.booksHit.size === 1 ? '' : 's') + (d.limitHit ? ' (capped at 300)' : '') + '</span></div>' +
+      '<div class="result-list">' + hits.slice(0, shown).map(function (h) {
         return '<a class="result-item" href="#/book/' + encodeURIComponent(h.id) + '?page=' + encodeURIComponent(h.page) + '">' +
           '<h3>' + esc(h.title) + '</h3>' +
           '<div class="res-meta"><span class="badge green">Page ' + esc(h.page) + '</span><span class="muted">' + esc(h.author || '') + '</span></div>' +
           '<div class="snippet">' + h.snippetHtml + '</div>' +
           '</a>';
-      }).join('') + '</div>';
+      }).join('') + (hits.length > shown ? '<div class="load-more-row" style="margin:10px 0 0"><button class="btn btn-sm" type="button" data-act="deep-more">Load more (' + (hits.length - shown) + ' remaining)</button></div>' : '') + '</div>';
   }
 
   async function startDeepSearch() {
     var q = (state.searchQuery || '').trim();
     if (!q) { toast('Type a search word first.', 'error'); return; }
+    var tokens = queryTokens(q);
     var nq = norm(q);
-    if (nq.length < 2) { toast('Type at least 2 characters for full text search.', 'error'); return; }
+    if (nq.length < 2 || !tokens.length) { toast('Type at least 2 characters for full text search.', 'error'); return; }
     if (state.deep.running) return;
     var d = state.deep = {
       running: true, cancel: false, query: q, nq: nq, done: 0, total: BOOKS.length,
       hits: [], booksHit: new Set(), limitHit: false, cancelled: false, elapsed: 0, hasRun: true,
-      startedAt: Date.now()
+      shown: 20, startedAt: Date.now()
     };
     renderDeepArea();
     renderDeepResults();
-    for (var i = 0; i < BOOKS.length; i++) {
+    var BATCH = 4;
+    for (var batchStart = 0; batchStart < BOOKS.length; batchStart += BATCH) {
       if (d.cancel) break;
       if (d.hits.length >= 300) { d.limitHit = true; break; }
-      var meta = BOOKS[i];
-      try {
-        var book = await loadBook(meta.id, { cache: false });
+      var batch = BOOKS.slice(batchStart, Math.min(batchStart + BATCH, BOOKS.length));
+      var loaded = await Promise.all(batch.map(function (meta) {
+        return loadBook(meta.id, { cache: false }).then(function (book) { return { meta: meta, book: book }; }).catch(function () { return null; });
+      }));
+      for (var j = 0; j < loaded.length; j++) {
         if (d.cancel) break;
+        if (d.hits.length >= 300) { d.limitHit = true; break; }
+        var item = loaded[j];
+        if (!item || !item.book) { d.done++; continue; }
+        var meta = item.meta;
+        var book = item.book;
         var pages = book.pages || [];
         for (var p = 0; p < pages.length; p++) {
+          if (d.hits.length >= 300) { d.limitHit = true; break; }
           var text = cleanText(pages[p].text);
           if (!text) continue;
-          if (norm(text).indexOf(nq) !== -1) {
-            d.booksHit.add(meta.id);
-            d.hits.push({
-              id: meta.id, title: book.title || meta.title, author: book.author || meta.author,
-              page: pages[p].page, snippetHtml: makeSnippet(text, q, 95)
-            });
-            if (d.hits.length >= 300) { d.limitHit = true; break; }
-          }
+          var nt = norm(text);
+          if (!hasAllTokens(nt, tokens)) continue;
+          var score = 0;
+          if (tokens.length > 1 && nt.indexOf(nq) !== -1) score += 10;
+          tokens.forEach(function (t) { score += Math.min(8, countToken(nt, t, 8)); });
+          d.booksHit.add(meta.id);
+          d.hits.push({
+            id: meta.id, title: book.title || meta.title, author: book.author || meta.author,
+            page: pages[p].page, snippetHtml: makeSnippet(text, q, 95), score: score
+          });
+          if (d.hits.length >= 300) { d.limitHit = true; break; }
         }
-      } catch (err) {
-        // Skip a failed book file and continue.
+        d.done++;
       }
-      d.done = i + 1;
-      if (i % 4 === 0 || i === BOOKS.length - 1) {
+      if (batchStart % 8 === 0 || batchStart + BATCH >= BOOKS.length) {
         updateDeepProgress();
-        if (d.hits.length && i % 20 === 0) renderDeepResults();
+        if (d.hits.length && batchStart % 24 === 0) renderDeepResults();
         await new Promise(function (r) { setTimeout(r, 0); });
       }
     }
     d.done = Math.min(d.done || 0, d.total);
+    d.hits.sort(function (a, b) { return (b.score || 0) - (a.score || 0) || String(a.id).localeCompare(String(b.id)) || a.page - b.page; });
     if (d.cancel) d.cancelled = true;
     d.running = false;
     d.elapsed = Date.now() - d.startedAt;
@@ -1433,28 +1552,47 @@
       renderReaderContent();
       return;
     }
+    var tokens = queryTokens(q);
     var nq = norm(q);
+    if (!tokens.length) {
+      r.matches = null;
+      if (summary) summary.innerHTML = '';
+      renderReaderContent();
+      return;
+    }
     var matches = [];
     var total = 0;
     (book.pages || []).forEach(function (p, i) {
       var text = cleanText(p.text);
       var nt = norm(text);
-      var count = 0, pos = 0;
-      while ((pos = nt.indexOf(nq, pos)) !== -1) { count++; pos += nq.length; if (count > 500) break; }
+      if (!hasAllTokens(nt, tokens)) return;
+      var count = 0;
+      tokens.forEach(function (t) { count += countToken(nt, t, 500); });
       if (count) {
         total += count;
         matches.push({ index: i, page: p.page, count: count, snippet: makeSnippet(text, q, 80) });
       }
     });
+    matches.sort(function (a, b) { return b.count - a.count || a.index - b.index; });
     r.matches = matches;
+    r.searchShown = 40;
+    r.searchTotal = total;
     if (summary) {
-      summary.innerHTML = '<div class="search-summary"><div><b>' + nf(total) + '</b> match' + (total === 1 ? '' : 'es') + ' in ' + nf(matches.length) + ' page' + (matches.length === 1 ? '' : 's') + ' for “' + esc(q) + '”' +
-        '<div class="search-hits">' + matches.slice(0, 40).map(function (h) {
-          return '<button type="button" class="search-hit" data-act="goto-hit" data-index="' + h.index + '"><span class="hit-pg">Page ' + esc(h.page) + ' · ' + h.count + ' match' + (h.count === 1 ? '' : 'es') + '</span>' + h.snippet + '</button>';
-        }).join('') + (matches.length > 40 ? '<div class="muted" style="padding:4px">Showing first 40 pages with matches. Use the arrow keys or TOC to browse.</div>' : '') + '</div></div>' +
-        '<button class="btn btn-sm" type="button" data-act="clear-book-search">' + icon('close') + ' Clear</button></div>';
+      renderBookSearchSummary(q, total, matches, r);
     }
     renderReaderContent();
+    return;
+  }
+
+  function renderBookSearchSummary(q, total, matches, r) {
+    var summary = $('#book-search-summary');
+    if (!summary) return;
+    var shown = r.searchShown || 40;
+    summary.innerHTML = '<div class="search-summary"><div><b>' + nf(total) + '</b> match' + (total === 1 ? '' : 'es') + ' in ' + nf(matches.length) + ' page' + (matches.length === 1 ? '' : 's') + ' for “' + esc(q) + '”' +
+      '<div class="search-hits">' + matches.slice(0, shown).map(function (h) {
+        return '<button type="button" class="search-hit" data-act="goto-hit" data-index="' + h.index + '"><span class="hit-pg">Page ' + esc(h.page) + ' · ' + h.count + ' match' + (h.count === 1 ? '' : 'es') + '</span>' + h.snippet + '</button>';
+      }).join('') + (matches.length > shown ? '<div class="load-more-row" style="margin-top:8px"><button class="btn btn-sm" type="button" data-act="book-search-more">Load more (' + (matches.length - shown) + ' remaining)</button></div>' : '') + '</div></div>' +
+      '<button class="btn btn-sm" type="button" data-act="clear-book-search">' + icon('close') + ' Clear</button></div>';
   }
 
   function extractQA(book) {
@@ -1477,7 +1615,28 @@
     return html;
   }
 
+  function qaEntryScore(e, tokens) {
+    var b = qaBookMeta(e.bookId);
+    var preview = norm(e.preview || '');
+    var title = norm(b ? (b.title || '') : '');
+    var author = norm(b ? (b.author || '') : '');
+    var category = norm(b ? (b.category || '') : '');
+    var id = norm(e.id || '');
+    var score = 0;
+    if (preview.indexOf(norm(tokens.join(' '))) !== -1) score += 12;
+    tokens.forEach(function (t) {
+      score += countToken(preview, t, 8) * 5;
+      score += countToken(title, t, 4) * 3;
+      score += countToken(author, t, 3) * 2;
+      score += countToken(category, t, 3) * 2;
+      if (id.indexOf(t) !== -1) score += 4;
+    });
+    if (tokens.every(function (t) { return preview.indexOf(t) !== -1; })) score += 18;
+    return score;
+  }
+
   function filterQAEntries(f) {
+    var tokens = queryTokens(f.q || '');
     var nq = norm(f.q || '');
     var out = [];
     for (var i = 0; i < QA_LIST.length; i++) {
@@ -1485,21 +1644,23 @@
       var b = qaBookMeta(e.bookId);
       if (f.cat && (!b || b.top_category !== f.cat)) continue;
       if (f.book && e.bookId !== String(f.book)) continue;
-      if (nq) {
+      if (tokens.length) {
         var hay = norm([e.id, e.preview, b ? b.title : '', b ? b.author : '', b ? b.category : ''].join(' '));
-        if (hay.indexOf(nq) === -1) continue;
+        if (!hasAllTokens(hay, tokens)) continue;
       }
-      out.push(e);
+      out.push({ e: e, score: tokens.length ? qaEntryScore(e, tokens) : 0 });
     }
     if (f.sort === 'book') {
       out.sort(function (a, b) {
-        var ba = qaBookMeta(a.bookId), bb = qaBookMeta(b.bookId);
+        var ba = qaBookMeta(a.e.bookId), bb = qaBookMeta(b.e.bookId);
         var ta = ba ? String(ba.title) : '';
         var tb = bb ? String(bb.title) : '';
-        return ta.localeCompare(tb, 'ur') || (Number(a.bookId) - Number(b.bookId)) || String(a.id).localeCompare(String(b.id));
+        return ta.localeCompare(tb, 'ur') || (Number(a.e.bookId) - Number(b.e.bookId)) || String(a.e.id).localeCompare(String(b.e.id));
       });
+    } else if (tokens.length) {
+      out.sort(function (a, b) { return b.score - a.score || String(a.e.id).localeCompare(String(b.e.id)); });
     }
-    return out;
+    return out.map(function (x) { return x.e; });
   }
 
   function qaResultItem(e, query) {
@@ -1633,8 +1794,11 @@
       wrap.innerHTML = d.running ? '' : '<div class="empty" style="margin-bottom:12px"><b>No matches found</b>No question or answer matched "' + esc(d.query) + '".</div>';
       return;
     }
+    var shown = d.shown || 20;
+    if (!d.shown) d.shown = 20;
+    shown = Math.min(d.shown, d.hits.length);
     var html = '<div class="row" style="justify-content:space-between;margin:2px 0 8px"><span class="result-count">Deep Q&amp;A results: <b>' + nf(d.hits.length) + '</b>' + (d.limitHit ? ' (capped at 300)' : '') + '</span><span class="muted">' + d.elapsed.toFixed(1) + 's</span></div><div class="result-list" style="margin-bottom:16px">';
-    html += d.hits.map(function (h) {
+    html += d.hits.slice(0, shown).map(function (h) {
       var b = qaBookMeta(h.bookId);
       var preview = String(h.question || '').replace(/\s+/g, ' ').trim();
       if (preview.length > 180) preview = preview.slice(0, 180).trim() + '…';
@@ -1645,6 +1809,7 @@
         '</a>';
     }).join('');
     html += '</div>';
+    if (d.hits.length > shown) html += '<div class="load-more-row" style="margin:10px 0 0"><button class="btn btn-sm" type="button" data-act="qa-deep-more">Load more (' + (d.hits.length - shown) + ' remaining)</button></div>';
     wrap.innerHTML = html;
   }
 
@@ -1660,43 +1825,68 @@
     if (!q) { toast('Type a word or phrase to search first.', 'error'); return; }
     var nq = norm(q);
     if (nq.length < 2) { toast('Enter at least 2 letters to search.', 'error'); return; }
-    var idx;
-    try { idx = await loadQaIndex(); } catch (err) { toast(err.message, 'error'); return; }
-    if (!state.route || state.route.name !== 'qa' || state.route.id) return;
-    var bookIds = (idx.books || []).map(function (b) { return String(b.id); });
-    var d = { running: true, cancel: false, query: q, nq: nq, done: 0, total: bookIds.length, hits: [], booksHit: new Set(), limitHit: false, cancelled: false, elapsed: 0, hasRun: true, startedAt: Date.now() };
+    var tokens = queryTokens(q);
+    if (!tokens.length) { toast('Type at least 2 letters to search.', 'error'); return; }
+    var d = { running: true, cancel: false, query: q, nq: nq, done: 0, total: 0, hits: [], booksHit: new Set(), limitHit: false, cancelled: false, elapsed: 0, hasRun: true, shown: 20, startedAt: Date.now() };
     state.qaDeep = d;
     renderQADeepArea();
     renderQADeepResults();
-    for (var i = 0; i < bookIds.length; i++) {
+    var idx;
+    try { idx = await loadQaIndex(); } catch (err) { d.running = false; toast(err.message, 'error'); return; }
+    if (!state.route || state.route.name !== 'qa' || state.route.id) { d.running = false; return; }
+    var bookIds = (idx.books || []).map(function (b) { return String(b.id); });
+    d.total = bookIds.length;
+    renderQADeepArea();
+    renderQADeepResults();
+    var BATCH = 4;
+    for (var batchStart = 0; batchStart < bookIds.length; batchStart += BATCH) {
       if (d.cancel) { d.cancelled = true; break; }
       if (d.hits.length >= 300) { d.limitHit = true; break; }
-      var bid = bookIds[i];
-      try {
-        var map = await loadQaBook(bid, { cache: false });
+      var batchIds = bookIds.slice(batchStart, Math.min(batchStart + BATCH, bookIds.length));
+      var loaded = await Promise.all(batchIds.map(function (bid) {
+        return loadQaBook(bid, { cache: false }).then(function (map) { return { bid: bid, map: map }; }).catch(function () { return null; });
+      }));
+      for (var j = 0; j < loaded.length; j++) {
+        if (d.cancel) { d.cancelled = true; break; }
+        if (d.hits.length >= 300) { d.limitHit = true; break; }
+        var entry = loaded[j];
+        if (!entry || !entry.map) { d.done++; continue; }
+        var bid = entry.bid;
+        var map = entry.map;
         var keys = Object.keys(map || {});
         for (var k = 0; k < keys.length; k++) {
           if (d.hits.length >= 300) { d.limitHit = true; break; }
           var rec = map[keys[k]];
-          var qNorm = norm(rec.question || '');
-          var aNorm = norm(rec.answer || '');
-          var inQ = qNorm.indexOf(nq) !== -1;
-          var inA = aNorm.indexOf(nq) !== -1;
-          if (inQ || inA) {
-            var text = inA ? (rec.answer || '') : (rec.question || '');
-            d.hits.push({ id: rec.id, bookId: bid, question: rec.question || '', qPage: rec.question_page, where: inA ? 'answer' : 'question', snippet: makeSnippet(text, q, 90) });
-            d.booksHit.add(bid);
-          }
+          var qText = rec.question || '';
+          var aText = rec.answer || '';
+          var combined = norm(qText + ' ' + aText);
+          if (!hasAllTokens(combined, tokens)) continue;
+          var qNorm = norm(qText);
+          var aNorm = norm(aText);
+          var inQuestion = hasAllTokens(qNorm, tokens);
+          var score = 0;
+          if (inQuestion && tokens.length > 1 && qNorm.indexOf(nq) !== -1) score += 10;
+          if (hasAllTokens(aNorm, tokens) && tokens.length > 1 && aNorm.indexOf(nq) !== -1) score += 4;
+          tokens.forEach(function (t) {
+            score += Math.min(6, countToken(qNorm, t, 6)) * 4;
+            score += Math.min(4, countToken(aNorm, t, 4)) * 2;
+          });
+          var where = inQuestion ? 'question' : 'answer';
+          var snippetText = where === 'answer' ? aText : qText;
+          d.hits.push({ id: rec.id, bookId: bid, question: qText, qPage: rec.question_page, where: where, snippet: makeSnippet(snippetText, q, 90), score: score });
+          d.booksHit.add(bid);
         }
-      } catch (err) {}
-      d.done = i + 1;
-      d.elapsed = (Date.now() - d.startedAt) / 1000;
-      if (d.done % 3 === 0 || i === bookIds.length - 1) {
+        d.done++;
+        d.elapsed = (Date.now() - d.startedAt) / 1000;
+      }
+      if (batchStart % 8 === 0 || batchStart + BATCH >= bookIds.length) {
         renderQADeepArea();
         renderQADeepResults();
         await new Promise(function (r) { setTimeout(r, 0); });
       }
     }
+    d.done = Math.min(d.done || 0, d.total);
+    d.hits.sort(function (a, b) { return (b.score || 0) - (a.score || 0) || String(a.id).localeCompare(String(b.id)); });
     d.running = false;
     d.elapsed = (Date.now() - d.startedAt) / 1000;
     if (state.route && state.route.name === 'qa' && !state.route.id) {
@@ -2189,6 +2379,10 @@
       startQADeepSearchFromButton();
       return;
     }
+    if (act === 'qa-deep-more') {
+      if (state.qaDeep) { state.qaDeep.shown = (state.qaDeep.shown || 20) + 20; renderQADeepResults(); }
+      return;
+    }
     if (act === 'qa-deep-cancel') {
       state.qaDeep.cancel = true;
       renderQADeepArea();
@@ -2215,6 +2409,15 @@
           '\nQ&A ID: ' + erec.id;
         download('qa_' + erec.id + '.txt', out, 'text/plain;charset=utf-8');
       }
+      return;
+    }
+    if (act === 'meta-more') {
+      state.metaLimit = (state.metaLimit || 20) + 20;
+      renderMetaSearch(state.metaQuery || '');
+      return;
+    }
+    if (act === 'deep-more') {
+      if (state.deep) { state.deep.shown = (state.deep.shown || 20) + 20; renderDeepResults(); }
       return;
     }
     if (act === 'deep-search') {
@@ -2266,6 +2469,14 @@
     }
     if (act === 'export-book') { exportBook(el.dataset.format || 'txt'); return; }
     if (act === 'print-book') { printBook(); return; }
+    if (act === 'book-search-more') {
+      var r = state.reader;
+      if (r.matches) {
+        r.searchShown = (r.searchShown || 40) + 40;
+        renderBookSearchSummary(r.query, r.searchTotal || 0, r.matches, r);
+      }
+      return;
+    }
     if (act === 'clear-book-search') {
       state.reader.query = '';
       state.reader.matches = null;
