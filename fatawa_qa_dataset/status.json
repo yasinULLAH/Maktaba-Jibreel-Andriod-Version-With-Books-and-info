@@ -1,0 +1,44 @@
+{
+  "folder": "fatawa_qa_dataset",
+  "institution": "Maktaba Jibreel",
+  "location": "Local .mjbz library (books/)",
+  "website": "",
+  "languages": [
+    "ur"
+  ],
+  "script": "build_fatawa_qa_dataset.py",
+  "status": "completed",
+  "has_been_run": true,
+  "is_done": true,
+  "last_done_date": "2026-12-15T06:24:51.086539+00:00",
+  "completed_count": 71673,
+  "failed_count": 0,
+  "discovered_count": 813,
+  "estimated_total_count": 813,
+  "remaining_count": 0,
+  "books_with_pairs": 327,
+  "books_without_pairs": 486,
+  "has_json": true,
+  "has_jsonl": true,
+  "dataset_total_bytes": 654265204,
+  "dataset_total_human": "623.96 MB",
+  "files_bytes": {
+    "README.md": 4156,
+    "build_fatawa_qa_dataset.py": 21100,
+    "fatawa_qa.json": 327168440,
+    "fatawa_qa.jsonl": 327096764,
+    "progress.json": 15207,
+    "qa_build.log": 5863,
+    "status.json": 1144
+  },
+  "files_human": {
+    "README.md": "4.06 KB",
+    "build_fatawa_qa_dataset.py": "20.61 KB",
+    "fatawa_qa.json": "312.01 MB",
+    "fatawa_qa.jsonl": "311.94 MB",
+    "progress.json": "14.85 KB",
+    "qa_build.log": "5.73 KB",
+    "status.json": "1.12 KB"
+  },
+  "notes": "Automatic سوال/جواب extraction from Maktaba Jibreel Fatawa/Fiqh book pages. Book metadata, page numbers and TOC heading are kept for source verification."
+}
