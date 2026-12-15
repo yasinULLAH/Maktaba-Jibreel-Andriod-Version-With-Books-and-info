@@ -294,6 +294,81 @@
     });
   }
 
+  // ---------- Q&A dataset loading ----------
+  let QA_INDEX = null;
+  let QA_LIST = null;
+  let qaIndexPromise = null;
+  const qaBookCache = new Map();
+  const qaPendingLoads = new Map();
+
+  function loadQaIndex() {
+    if (QA_INDEX) return Promise.resolve(QA_INDEX);
+    if (!qaIndexPromise) {
+      qaIndexPromise = new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = 'data/qa_index.js';
+        s.async = true;
+        s.onload = function () {
+          s.remove();
+          if (!window.FATAWA_QA_INDEX) { reject(new Error('Q&A index data is missing')); return; }
+          QA_INDEX = window.FATAWA_QA_INDEX;
+          QA_LIST = (QA_INDEX.entries || []).map(function (e) {
+            return { id: e[0], bookId: String(e[1]), preview: e[2] || '', qPage: e[3], aPage: e[4] };
+          });
+          resolve(QA_INDEX);
+        };
+        s.onerror = function () { s.remove(); reject(new Error('Could not load Q&A index file')); };
+        document.head.appendChild(s);
+      });
+    }
+    return qaIndexPromise;
+  }
+
+  function loadQaBook(bookId, opts) {
+    bookId = String(bookId);
+    opts = opts || {};
+    var useCache = opts.cache !== false;
+    if (useCache && qaBookCache.has(bookId)) {
+      var cached = qaBookCache.get(bookId);
+      qaBookCache.delete(bookId);
+      qaBookCache.set(bookId, cached);
+      return Promise.resolve(cached);
+    }
+    var p = qaPendingLoads.get(bookId);
+    if (!p) {
+      p = new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = 'data/qa/' + encodeURIComponent(bookId) + '.js';
+        s.async = true;
+        s.onload = function () {
+          var cacheObj = window.__MJB_QA_CACHE__ || {};
+          var data = cacheObj[bookId];
+          try { delete cacheObj[bookId]; } catch (e) {}
+          qaPendingLoads.delete(bookId);
+          s.remove();
+          if (data) resolve(data); else reject(new Error('Q&A data missing for book ' + bookId));
+        };
+        s.onerror = function () {
+          qaPendingLoads.delete(bookId);
+          s.remove();
+          reject(new Error('Could not load Q&A file for book ' + bookId));
+        };
+        document.head.appendChild(s);
+      });
+    }
+    return p.then(function (data) {
+      if (useCache) {
+        qaBookCache.delete(bookId);
+        qaBookCache.set(bookId, data);
+        while (qaBookCache.size > 3) {
+          var first = qaBookCache.keys().next().value;
+          qaBookCache.delete(first);
+        }
+      }
+      return data;
+    });
+  }
+
   // ---------- reusable HTML ----------
   function barsHtml(items, opts) {
     opts = opts || {};
@@ -355,7 +430,10 @@
       matches: null, qa: null, qaLimit: 60, sideFilter: '', tocFilter: '', pageFilter: ''
     },
     deep: { running: false, cancel: false, query: '', nq: '', done: 0, total: BOOKS.length, hits: [], booksHit: new Set(), limitHit: false, cancelled: false, elapsed: 0, hasRun: false },
-    searchQuery: ''
+    searchQuery: '',
+    qa: { q: '', cat: '', book: '', sort: 'order', page: 1 },
+    qaDeep: { running: false, cancel: false, query: '', nq: '', done: 0, total: 0, hits: [], booksHit: new Set(), limitHit: false, cancelled: false, elapsed: 0, hasRun: false },
+    qaDetail: null
   };
 
   // ---------- routing ----------
@@ -375,6 +453,7 @@
   var routeSeq = 0;
   function renderRoute() {
     if (state.deep.running) state.deep.cancel = true;
+    if (state.qaDeep.running) state.qaDeep.cancel = true;
     var seq = ++routeSeq;
     var route = parseRoute();
     state.route = route;
@@ -389,13 +468,17 @@
     window.scrollTo(0, 0);
 
     var titles = {
-      home: 'Home', library: 'Library', categories: 'Categories', search: 'Search',
+      home: 'Home', library: 'Library', qa: 'Q&A', categories: 'Categories', search: 'Search',
       saved: 'Saved', stats: 'Statistics', tools: 'Tools', settings: 'Settings'
     };
     document.title = (titles[route.name] || 'Book') + ' — Fatawa & Fiqh Library';
 
     if (route.name === 'home') { renderHome(); }
     else if (route.name === 'library') { renderLibrary(route); }
+    else if (route.name === 'qa') {
+      if (route.id) renderQADetail(route, seq);
+      else renderQAList(route, seq);
+    }
     else if (route.name === 'categories') { renderCategories(); }
     else if (route.name === 'search') { renderSearch(route); }
     else if (route.name === 'book') { renderBook(route, seq); }
@@ -436,6 +519,7 @@
             '</form>' +
             '<div class="hero-actions">' +
               '<a href="#/library">' + icon('book') + ' Browse library</a>' +
+              '<a href="#/qa">' + icon('qa') + ' Q&amp;A dataset</a>' +
               '<a href="#/categories">' + icon('folder') + ' Categories</a>' +
               '<a href="#/search">' + icon('search') + ' Deep text search</a>' +
               '<a href="#/saved">' + icon('bookmark') + ' Saved</a>' +
@@ -465,12 +549,14 @@
         '<div class="grid-2" style="margin-top:16px">' +
           '<div class="panel">' +
             '<h2>' + icon('info') + ' About the data in this viewer</h2>' +
-            '<p class="sub" style="margin-top:8px">Each of the ' + nf(s.books) + ' records is a <b>book</b> from the Maktaba Jibreel library: metadata, table of contents, and page text. The JSON does <b>not</b> store separate question and answer fields. Inside the Fatawa books, Urdu passages marked <b>سوال</b> and <b>جواب</b> are part of the page text; open a book and use the <b>Q&amp;A</b> tab in the reader to preview them.</p>' +
+            '<p class="sub" style="margin-top:8px">Each of the ' + nf(s.books) + ' records is a <b>book</b> from the Maktaba Jibreel library: metadata, table of contents, and page text. The book JSON does <b>not</b> store separate question and answer fields. Inside the Fatawa books, Urdu passages marked <b>سوال</b> and <b>جواب</b> are part of the page text; open a book and use the <b>Q&amp;A</b> tab in the reader to preview them.</p>' +
+            '<p class="sub" style="margin-top:8px">A separate extracted Q&amp;A dataset is also available: <b>71,673</b> question and answer pairs from <b>327</b> books. Use the <a href="#/qa"><b>Q&amp;A</b></a> section to browse, filter, search and open the source page of each pair.</p>' +
             '<div class="meta-chips" style="margin-top:12px"><span class="chip">فتاوی · 409 books</span><span class="chip">فقہ اور اصول فقہ · 404 books</span><span class="chip">Language: Urdu (ur)</span><span class="chip">Source: local .mjbz library</span></div>' +
           '</div>' +
           '<div class="panel">' +
             '<h2>' + icon('tools') + ' Quick tools</h2>' +
             '<div class="stack" style="margin-top:10px">' +
+              '<a class="btn btn-soft" href="#/qa">' + icon('qa') + ' Browse the extracted Q&amp;A dataset</a>' +
               '<a class="btn btn-soft" href="#/search">' + icon('search') + ' Search inside all 813 books</a>' +
               '<a class="btn" href="#/stats">' + icon('chart') + ' View library statistics</a>' +
               '<a class="btn" href="#/tools">' + icon('download') + ' Export metadata &amp; backups</a>' +
@@ -1337,6 +1423,330 @@
     return getQA(book);
   }
 
+  // ---------- Q&A DATASET VIEW ----------
+  function qaBookMeta(bookId) { return BOOK_BY_ID.get(String(bookId)) || null; }
+
+  function qaPagerHtml(cur, pages) {
+    if (pages <= 1) return '';
+    var start = Math.max(1, cur - 2);
+    var end = Math.min(pages, start + 4);
+    start = Math.max(1, end - 4);
+    var html = '<button type="button" class="btn btn-sm" data-act="qa-page" data-page="' + (cur - 1) + '"' + (cur <= 1 ? ' disabled' : '') + '>‹ Prev</button>';
+    for (var p = start; p <= end; p++) {
+      html += '<button type="button" class="btn btn-sm' + (p === cur ? ' btn-primary' : '') + '" data-act="qa-page" data-page="' + p + '">' + p + '</button>';
+    }
+    html += '<button type="button" class="btn btn-sm" data-act="qa-page" data-page="' + (cur + 1) + '"' + (cur >= pages ? ' disabled' : '') + '>Next ›</button>';
+    return html;
+  }
+
+  function filterQAEntries(f) {
+    var nq = norm(f.q || '');
+    var out = [];
+    for (var i = 0; i < QA_LIST.length; i++) {
+      var e = QA_LIST[i];
+      var b = qaBookMeta(e.bookId);
+      if (f.cat && (!b || b.top_category !== f.cat)) continue;
+      if (f.book && e.bookId !== String(f.book)) continue;
+      if (nq) {
+        var hay = norm([e.id, e.preview, b ? b.title : '', b ? b.author : '', b ? b.category : ''].join(' '));
+        if (hay.indexOf(nq) === -1) continue;
+      }
+      out.push(e);
+    }
+    if (f.sort === 'book') {
+      out.sort(function (a, b) {
+        var ba = qaBookMeta(a.bookId), bb = qaBookMeta(b.bookId);
+        var ta = ba ? String(ba.title) : '';
+        var tb = bb ? String(bb.title) : '';
+        return ta.localeCompare(tb, 'ur') || (Number(a.bookId) - Number(b.bookId)) || String(a.id).localeCompare(String(b.id));
+      });
+    }
+    return out;
+  }
+
+  function qaResultItem(e, query) {
+    var b = qaBookMeta(e.bookId);
+    var qHtml = query ? markAll(e.preview, query) : esc(e.preview);
+    return '<a class="result-item" href="#/qa/' + encodeURIComponent(e.id) + '">' +
+      '<h3 class="qa-result-q">' + qHtml + '</h3>' +
+      '<div class="res-meta"><span class="badge green">Q&amp;A</span>' +
+        '<span class="chip">Page ' + esc(e.qPage == null ? '?' : e.qPage) + '</span>' +
+        '<span class="muted">' + esc(b ? b.title : ('Book ' + e.bookId)) + '</span>' +
+        (b && b.author ? '<span class="muted">' + esc(b.author) + '</span>' : '') +
+      '</div></a>';
+  }
+
+  function updateQAListResults() {
+    if (!QA_LIST) return;
+    var f = state.qa;
+    var all = filterQAEntries(f);
+    var per = Math.max(6, Number(settings.perPage) || 24);
+    var pages = Math.max(1, Math.ceil(all.length / per));
+    if (f.page > pages) f.page = pages;
+    if (f.page < 1) f.page = 1;
+    var start = (f.page - 1) * per;
+    var slice = all.slice(start, start + per);
+    var count = $('#qa-count');
+    if (count) {
+      count.innerHTML = all.length
+        ? 'Showing <b>' + nf(start + 1) + '–' + nf(Math.min(start + per, all.length)) + '</b> of <b>' + nf(all.length) + '</b> Q&amp;A pairs' + (all.length !== QA_LIST.length ? ' (filtered from ' + nf(QA_LIST.length) + ')' : '')
+        : 'No Q&amp;A pairs match these filters.';
+    }
+    var list = $('#qa-list');
+    if (list) {
+      list.innerHTML = slice.length
+        ? slice.map(function (e) { return qaResultItem(e, f.q); }).join('')
+        : '<div class="empty"><b>No Q&amp;A pairs found</b>Try a different word, category or book.</div>';
+    }
+    var pager = $('#qa-pager');
+    if (pager) pager.innerHTML = qaPagerHtml(f.page, pages);
+  }
+
+  async function renderQAList(route, seq) {
+    try { await loadQaIndex(); } catch (err) {
+      if (seq !== routeSeq) return;
+      $('#view').innerHTML = '<div class="wrap"><div class="empty"><b>Q&amp;A data is missing</b>' + esc(err.message) + '. Run <code>python build_qa_viewer_data.py</code> inside <code>fatawa_fiqh_viewer</code>, then reload.</div></div>';
+      return;
+    }
+    if (seq !== routeSeq) return;
+    var p = route.params;
+    var hasParams = ['q', 'cat', 'book', 'sort', 'page'].some(function (k) { return p.has(k); });
+    if (hasParams) {
+      state.qa.q = p.get('q') || '';
+      state.qa.cat = p.get('cat') || '';
+      state.qa.book = p.get('book') || '';
+      state.qa.sort = p.get('sort') || 'order';
+      state.qa.page = Math.max(1, parseInt(p.get('page') || '1', 10) || 1);
+    }
+    var idx = QA_INDEX;
+    var stats = idx.stats || {};
+    var cats = stats.top_categories || [];
+    var books = (idx.books || []).slice().sort(function (a, b) { return String(a.title).localeCompare(String(b.title), 'ur'); });
+    if (state.qa.cat && cats.indexOf(state.qa.cat) === -1) state.qa.cat = '';
+    if (state.qa.book && !books.some(function (b) { return String(b.id) === String(state.qa.book); })) state.qa.book = '';
+    if (['order', 'book'].indexOf(state.qa.sort) === -1) state.qa.sort = 'order';
+
+    $('#view').innerHTML =
+      '<div class="wrap">' +
+        '<div class="page-head"><div><h1>Fatawa Q&amp;A</h1><p>' + nf(stats.records) + ' extracted question and answer pairs from ' + nf(stats.books_with_qa) + ' books. Click a pair to read the full answer and open its source page.</p></div>' +
+        '<div class="row"><a class="btn btn-sm" href="#/library">' + icon('book') + ' Books library</a></div></div>' +
+        '<div class="panel" style="margin-bottom:14px"><div class="filters">' +
+          '<div class="field"><label for="qa-q">Search questions, book title, author or Q&amp;A ID</label><div class="search-wrap">' + icon('search') + '<input id="qa-q" class="input" type="search" value="' + esc(state.qa.q) + '" placeholder="e.g. نماز، زکوٰۃ، وراثت" autocomplete="off"></div></div>' +
+          '<div class="field"><label for="qa-cat">Category</label><select id="qa-cat" class="select"><option value="">All categories</option>' + cats.map(function (c) { return '<option value="' + esc(c) + '"' + (state.qa.cat === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></div>' +
+          '<div class="field"><label for="qa-book">Book</label><select id="qa-book" class="select"><option value="">All books (' + nf(books.length) + ')</option>' + books.map(function (b) { return '<option value="' + esc(b.id) + '"' + (String(state.qa.book) === String(b.id) ? ' selected' : '') + '>' + esc(b.title) + ' (' + nf(b.count) + ')</option>'; }).join('') + '</select></div>' +
+          '<div class="field"><label for="qa-sort">Sort by</label><select id="qa-sort" class="select">' +
+            '<option value="order"' + (state.qa.sort === 'order' ? ' selected' : '') + '>Dataset order</option>' +
+            '<option value="book"' + (state.qa.sort === 'book' ? ' selected' : '') + '>Book title</option>' +
+          '</select></div>' +
+        '</div></div>' +
+        '<div class="row" style="justify-content:space-between;margin-bottom:10px"><span id="qa-count" class="result-count"></span>' +
+          '<button class="btn btn-sm btn-soft" type="button" data-act="qa-deep-search">' + icon('search') + ' Search inside all Q&amp;A answers</button></div>' +
+        '<div id="qa-deep-area"></div>' +
+        '<div id="qa-deep-results"></div>' +
+        '<div id="qa-list" class="result-list"></div>' +
+        '<div id="qa-pager" class="pager"></div>' +
+      '</div>';
+
+    var qEl = $('#qa-q');
+    var catEl = $('#qa-cat');
+    var bookEl = $('#qa-book');
+    var sortEl = $('#qa-sort');
+    if (qEl) qEl.addEventListener('input', debounce(function () { state.qa.q = qEl.value; state.qa.page = 1; updateQAListResults(); }, 180));
+    if (catEl) catEl.addEventListener('change', function () { state.qa.cat = catEl.value; state.qa.page = 1; updateQAListResults(); });
+    if (bookEl) bookEl.addEventListener('change', function () { state.qa.book = bookEl.value; state.qa.page = 1; updateQAListResults(); });
+    if (sortEl) sortEl.addEventListener('change', function () { state.qa.sort = sortEl.value; state.qa.page = 1; updateQAListResults(); });
+
+    updateQAListResults();
+    renderQADeepArea();
+    renderQADeepResults();
+  }
+
+  function renderQADeepArea() {
+    var area = $('#qa-deep-area');
+    if (!area) return;
+    var d = state.qaDeep;
+    if (!d.hasRun && !d.running) { area.innerHTML = ''; return; }
+    var pct = d.total ? Math.round((d.done / d.total) * 100) : 0;
+    var status = d.running
+      ? 'Scanning full Q&amp;A text: ' + nf(d.done) + ' / ' + nf(d.total) + ' books (' + pct + '%)'
+      : (d.cancelled ? 'Search cancelled' : 'Search finished') + ' · ' + nf(d.hits.length) + ' matches' + (d.limitHit ? ' (limit 300 reached)' : '') + ' · ' + d.elapsed.toFixed(1) + 's';
+    area.innerHTML = '<div class="panel" style="margin-bottom:12px">' +
+      '<div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
+        '<div><b>Deep Q&amp;A search:</b> "' + esc(d.query) + '"<div class="muted" style="margin-top:2px">' + status + '</div></div>' +
+        '<div class="row">' +
+          (d.running
+            ? '<button class="btn btn-sm btn-danger" type="button" data-act="qa-deep-cancel">' + icon('close') + ' Cancel</button>'
+            : '<button class="btn btn-sm" type="button" data-act="qa-deep-search">' + icon('search') + ' Search again</button>') +
+        '</div>' +
+      '</div>' +
+      (d.running ? '<div class="progress-track" style="margin-top:10px"><div class="progress-fill" style="width:' + pct + '%"></div></div>' : '') +
+      '</div>';
+  }
+
+  function renderQADeepResults() {
+    var wrap = $('#qa-deep-results');
+    if (!wrap) return;
+    var d = state.qaDeep;
+    if (!d.hasRun && !d.running && !d.hits.length) { wrap.innerHTML = ''; return; }
+    if (!d.hits.length) {
+      wrap.innerHTML = d.running ? '' : '<div class="empty" style="margin-bottom:12px"><b>No matches found</b>No question or answer matched "' + esc(d.query) + '".</div>';
+      return;
+    }
+    var html = '<div class="row" style="justify-content:space-between;margin:2px 0 8px"><span class="result-count">Deep Q&amp;A results: <b>' + nf(d.hits.length) + '</b>' + (d.limitHit ? ' (capped at 300)' : '') + '</span><span class="muted">' + d.elapsed.toFixed(1) + 's</span></div><div class="result-list" style="margin-bottom:16px">';
+    html += d.hits.map(function (h) {
+      var b = qaBookMeta(h.bookId);
+      var preview = String(h.question || '').replace(/\s+/g, ' ').trim();
+      if (preview.length > 180) preview = preview.slice(0, 180).trim() + '…';
+      return '<a class="result-item" href="#/qa/' + encodeURIComponent(h.id) + '">' +
+        '<div class="res-meta" style="margin-bottom:4px"><span class="badge green">' + (h.where === 'answer' ? 'Match in answer' : 'Match in question') + '</span><span class="chip">Page ' + esc(h.qPage == null ? '?' : h.qPage) + '</span><span class="muted">' + esc(b ? b.title : ('Book ' + h.bookId)) + '</span></div>' +
+        '<h3 class="qa-result-q">' + markAll(preview, d.query) + '</h3>' +
+        (h.where === 'answer' ? '<div class="snippet">' + h.snippet + '</div>' : '') +
+        '</a>';
+    }).join('');
+    html += '</div>';
+    wrap.innerHTML = html;
+  }
+
+  function startQADeepSearchFromButton() {
+    var qEl = $('#qa-q');
+    if (qEl) state.qa.q = qEl.value;
+    startQADeepSearch();
+  }
+
+  async function startQADeepSearch() {
+    if (state.qaDeep.running) return;
+    var q = (state.qa.q || '').trim();
+    if (!q) { toast('Type a word or phrase to search first.', 'error'); return; }
+    var nq = norm(q);
+    if (nq.length < 2) { toast('Enter at least 2 letters to search.', 'error'); return; }
+    var idx;
+    try { idx = await loadQaIndex(); } catch (err) { toast(err.message, 'error'); return; }
+    if (!state.route || state.route.name !== 'qa' || state.route.id) return;
+    var bookIds = (idx.books || []).map(function (b) { return String(b.id); });
+    var d = { running: true, cancel: false, query: q, nq: nq, done: 0, total: bookIds.length, hits: [], booksHit: new Set(), limitHit: false, cancelled: false, elapsed: 0, hasRun: true, startedAt: Date.now() };
+    state.qaDeep = d;
+    renderQADeepArea();
+    renderQADeepResults();
+    for (var i = 0; i < bookIds.length; i++) {
+      if (d.cancel) { d.cancelled = true; break; }
+      if (d.hits.length >= 300) { d.limitHit = true; break; }
+      var bid = bookIds[i];
+      try {
+        var map = await loadQaBook(bid, { cache: false });
+        var keys = Object.keys(map || {});
+        for (var k = 0; k < keys.length; k++) {
+          if (d.hits.length >= 300) { d.limitHit = true; break; }
+          var rec = map[keys[k]];
+          var qNorm = norm(rec.question || '');
+          var aNorm = norm(rec.answer || '');
+          var inQ = qNorm.indexOf(nq) !== -1;
+          var inA = aNorm.indexOf(nq) !== -1;
+          if (inQ || inA) {
+            var text = inA ? (rec.answer || '') : (rec.question || '');
+            d.hits.push({ id: rec.id, bookId: bid, question: rec.question || '', qPage: rec.question_page, where: inA ? 'answer' : 'question', snippet: makeSnippet(text, q, 90) });
+            d.booksHit.add(bid);
+          }
+        }
+      } catch (err) {}
+      d.done = i + 1;
+      d.elapsed = (Date.now() - d.startedAt) / 1000;
+      if (d.done % 3 === 0 || i === bookIds.length - 1) {
+        renderQADeepArea();
+        renderQADeepResults();
+        await new Promise(function (r) { setTimeout(r, 0); });
+      }
+    }
+    d.running = false;
+    d.elapsed = (Date.now() - d.startedAt) / 1000;
+    if (state.route && state.route.name === 'qa' && !state.route.id) {
+      renderQADeepArea();
+      renderQADeepResults();
+    }
+  }
+
+  function parseQaBookId(id) {
+    var s = String(id || '');
+    var p = s.lastIndexOf('-');
+    return p > 0 ? s.slice(0, p) : s;
+  }
+
+  async function renderQADetail(route, seq) {
+    var id = decodeURIComponent(route.id || '');
+    var bookId = parseQaBookId(id);
+    $('#view').innerHTML = '<div class="wrap wrap-narrow"><div class="loading"><span class="spinner"></span> Loading Q&amp;A pair…</div></div>';
+    var map;
+    try { map = await loadQaBook(bookId); } catch (err) {
+      if (seq !== routeSeq) return;
+      $('#view').innerHTML = '<div class="wrap wrap-narrow"><div class="empty"><b>Q&amp;A data could not load</b>' + esc(err.message) + '</div><div style="margin-top:12px"><a class="btn" href="#/qa">' + icon('left') + ' Back to Q&amp;A</a></div></div>';
+      return;
+    }
+    if (seq !== routeSeq) return;
+    var rec = map && map[id];
+    if (!rec) {
+      $('#view').innerHTML = '<div class="wrap wrap-narrow"><div class="empty"><b>Q&amp;A pair not found</b>ID: ' + esc(id) + '</div><div style="margin-top:12px"><a class="btn" href="#/qa">' + icon('left') + ' Back to Q&amp;A</a></div></div>';
+      return;
+    }
+    state.qaDetail = rec;
+    var b = qaBookMeta(bookId) || {};
+    var heading = rec.toc_heading || rec.book_title || 'Q&A pair';
+    var chips = '<span class="badge green">Q&amp;A ' + esc(rec.id) + '</span>' +
+      '<span class="chip">Question page ' + esc(rec.question_page == null ? '?' : rec.question_page) + '</span>' +
+      '<span class="chip">Answer page ' + esc(rec.answer_page == null ? '?' : rec.answer_page) + '</span>' +
+      (rec.top_category ? '<span class="chip urdu">' + esc(rec.top_category) + '</span>' : '');
+    var metaRows = [
+      ['Q&A ID', rec.id],
+      ['Book', rec.book_title || ''],
+      ['Book ID', bookId],
+      ['Author', rec.author || ''],
+      ['Mufti', rec.mufti || ''],
+      ['Publisher', rec.publisher || ''],
+      ['Category', rec.category || ''],
+      ['Category path', rec.category_path || ''],
+      ['TOC heading', rec.toc_heading || ''],
+      ['Question page', rec.question_page],
+      ['Answer page', rec.answer_page],
+      ['PDF filename', rec.pdf_filename || ''],
+      ['Source URL', rec.url || ''],
+      ['Extracted at', rec.extracted_at || ''],
+      ['Institution', rec.institution || '']
+    ].filter(function (row) { return row[1] !== '' && row[1] != null; });
+    var metaHtml = metaRows.map(function (row) {
+      return '<li><span class="muted">' + esc(row[0]) + '</span><span class="urdu" style="direction:rtl;text-align:right">' + esc(row[1]) + '</span></li>';
+    }).join('');
+
+    $('#view').innerHTML =
+      '<div class="wrap wrap-narrow">' +
+        '<div class="reader-top">' +
+          '<a class="btn btn-sm back" href="#/qa">' + icon('left') + ' Q&amp;A</a>' +
+          '<div class="reader-title">' +
+            '<h1>' + esc(heading) + '</h1>' +
+            '<div class="byline">' + esc(rec.book_title || '') + (rec.author ? ' · ' + esc(rec.author) : '') + '</div>' +
+            '<div class="meta-chips" style="margin-top:8px">' + chips + '</div>' +
+          '</div>' +
+          '<div class="reader-actions">' +
+            '<button class="btn btn-sm" type="button" data-act="copy-qa">' + icon('copy') + ' Copy Q&amp;A</button>' +
+            '<button class="btn btn-sm" type="button" data-act="export-qa" data-format="txt">' + icon('download') + ' TXT</button>' +
+            '<button class="btn btn-sm" type="button" data-act="export-qa" data-format="json">' + icon('file') + ' JSON</button>' +
+            '<a class="btn btn-sm btn-soft" href="#/book/' + encodeURIComponent(bookId) + '?page=' + encodeURIComponent(rec.question_page || 1) + '">Open source book ' + icon('right') + '</a>' +
+          '</div>' +
+        '</div>' +
+        '<article class="panel qa-detail">' +
+          '<div class="qa-detail-head"><span class="qa-label q">سوال</span><span class="muted">Question · page ' + esc(rec.question_page == null ? '?' : rec.question_page) + '</span></div>' +
+          '<div class="qa-text qa-detail-text" dir="rtl">' + esc(rec.question) + '</div>' +
+          '<div class="qa-divider"></div>' +
+          '<div class="qa-detail-head"><span class="qa-label a">جواب</span><span class="muted">Answer · page ' + esc(rec.answer_page == null ? '?' : rec.answer_page) + '</span></div>' +
+          '<div class="qa-text qa-detail-text" dir="rtl">' + esc(rec.answer) + '</div>' +
+        '</article>' +
+        '<details class="panel" style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">Source and metadata</summary>' +
+          '<ul class="list-clean" style="margin-top:8px">' + metaHtml + '</ul>' +
+        '</details>' +
+        '<div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">' +
+          '<a class="btn btn-sm" href="#/qa?book=' + encodeURIComponent(bookId) + '">' + icon('qa') + ' All Q&amp;A from this book</a>' +
+          '<a class="btn btn-sm" href="#/qa">' + icon('left') + ' Back to Q&amp;A list</a>' +
+        '</div>' +
+      '</div>';
+  }
+
   // ---------- SAVED ----------
   function renderSaved() {
     var favBooks = Array.from(favorites).map(function (id) { return BOOK_BY_ID.get(String(id)); }).filter(Boolean);
@@ -1724,6 +2134,43 @@
     if (act === 'toggle-fav') {
       e.preventDefault(); e.stopPropagation();
       toggleFavorite(el.dataset.id);
+      return;
+    }
+    if (act === 'qa-page') {
+      var qp = parseInt(el.dataset.page, 10);
+      if (qp >= 1) { state.qa.page = qp; updateQAListResults(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+      return;
+    }
+    if (act === 'qa-deep-search') {
+      startQADeepSearchFromButton();
+      return;
+    }
+    if (act === 'qa-deep-cancel') {
+      state.qaDeep.cancel = true;
+      renderQADeepArea();
+      return;
+    }
+    if (act === 'copy-qa') {
+      var qrec = state.qaDetail;
+      if (!qrec) return;
+      var qtext = 'سوال:\n' + (qrec.question || '') + '\n\nجواب:\n' + (qrec.answer || '') +
+        '\n\n— ' + (qrec.book_title || '') + (qrec.question_page ? '، صفحہ ' + qrec.question_page : '');
+      copyText(qtext).then(function (ok) { toast(ok ? 'Q&A copied.' : 'Copy failed.', ok ? 'ok' : 'error'); });
+      return;
+    }
+    if (act === 'export-qa') {
+      var erec = state.qaDetail;
+      if (!erec) return;
+      var fmt = el.dataset.format || 'txt';
+      if (fmt === 'json') {
+        download('qa_' + erec.id + '.json', JSON.stringify(erec, null, 2), 'application/json;charset=utf-8');
+      } else {
+        var out = 'سوال:\n' + (erec.question || '') + '\n\nجواب:\n' + (erec.answer || '') +
+          '\n\n— ' + (erec.book_title || '') + (erec.author ? ' / ' + erec.author : '') +
+          '\nQuestion page: ' + (erec.question_page || '') + ' | Answer page: ' + (erec.answer_page || '') +
+          '\nQ&A ID: ' + erec.id;
+        download('qa_' + erec.id + '.txt', out, 'text/plain;charset=utf-8');
+      }
       return;
     }
     if (act === 'deep-search') {
