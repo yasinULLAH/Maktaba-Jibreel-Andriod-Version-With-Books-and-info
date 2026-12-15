@@ -63,7 +63,10 @@ Then reload `index.html`.
 
 ## Q&A Note
 
-The dataset JSON stores **books** with metadata, `toc` and `pages` text. It does **not** contain separate parsed `question` / `answer` fields. Many Fatawa books contain embedded `سوال` / `جواب` passages; the reader's Q&A tab is a best-effort preview, not a cleaned Q&A dataset.
+The book dataset JSON stores **books** with metadata, `toc` and `pages` text. It does **not** contain separate parsed `question` / `answer` fields. Many Fatawa books contain embedded `سوال` / `جواب` passages; the reader's Q&A tab is a best-effort preview.
+
+A separate extracted Q&A dataset is available in [`../fatawa_qa_dataset/`](../fatawa_qa_dataset/):
+`fatawa_qa.json` and `fatawa_qa.jsonl` with **71,673** question/answer records and book/page source fields. This viewer currently renders the book dataset only.
 
 ## Browser Support
 
