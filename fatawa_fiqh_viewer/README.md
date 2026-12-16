@@ -1,6 +1,6 @@
 # Fatawa & Fiqh Library — HTML Viewer
 
-Offline HTML app for the `fatawa_fiqh_dataset` (813 Urdu Fatawa and Fiqh books from Maktaba Jibreel) and the extracted `fatawa_qa_dataset` (71,673 question and answer pairs from 327 books).
+Offline HTML app for the `fatawa_fiqh_dataset` (813 Urdu Fatawa and Fiqh books from Maktaba Jibreel) and the extracted `fatawa_qa_dataset` (81,181 question and answer pairs from 307 books).
 
 ## Open the App
 
@@ -21,7 +21,7 @@ python -m http.server 8000
 | **Home** | KPI cards, category bars, recently opened books, quick actions and a search box. |
 | **Library** | Browse all 813 books. Filter by keyword, top category, sub-category, book series, text quality and PDF name. Sort by ID, title, author, pages, text length or headings. Grid with pagination. |
 | **Reader** | RTL Urdu reading view. TOC sidebar with filter, page list, bookmark, favorite, font size, font family (Nastaliq/Naskh/System), single page or continuous scroll mode, prev/next page, page jump from TOC, copy page, export TXT / Markdown / JSON, print all pages, book details. Remembers last page per book. |
-| **Q&A** | Browse all 71,673 extracted question and answer pairs from 327 books. Filter by keyword, category or book; sort; paginate; search inside all Q&A answers (progress bar + cancel, up to 300 matches). Open any pair to read the full question and answer, copy, export TXT/JSON, and jump to the source book page. |
+| **Q&A** | Browse all 81,181 extracted question and answer pairs from 307 books. Filter by keyword, category or book; sort; paginate; search inside all Q&A answers (progress bar + cancel, up to 300 matches). Open any pair to read the full question and answer, copy, export TXT/JSON, and jump to the source book page. |
 | **Q&A tab (in reader)** | Detects passages marked `سوال` / `جواب` inside the book page text and shows them as a preview list with page links. |
 | **In-book search** | Searches the current book's pages, shows match counts and clickable results, and highlights matches in the page text. |
 | **Categories** | Browse `فتاوی` (409) and `فقہ اور اصول فقہ` (404), sub-categories and book series. Click to filter the library. |
@@ -43,13 +43,13 @@ fatawa_fiqh_viewer/
 ├── build_qa_viewer_data.py
 └── data/
     ├── index.js              # metadata index for all 813 books (~623 KB)
-    ├── qa_index.js           # compact Q&A index for all 71,673 pairs (~22.6 MB, lazy-loaded)
+    ├── qa_index.js           # compact Q&A index for all 81,181 pairs (~25.3 MB, lazy-loaded)
     ├── books/
     │   ├── 4780.js           # full book record: metadata + TOC + pages
     │   └── ... (813 files)
     └── qa/
         ├── 4211.js           # full Q&A records for one book
-        └── ... (327 files)
+        └── ... (307 files)
 ```
 
 - `data/index.js` sets `window.FATAWA_INDEX`.
@@ -74,7 +74,7 @@ Then reload `index.html`.
 The book dataset JSON stores **books** with metadata, `toc` and `pages` text. It does **not** contain separate parsed `question` / `answer` fields. Many Fatawa books contain embedded `سوال` / `جواب` passages; the reader's Q&A tab is a best-effort preview.
 
 A separate extracted Q&A dataset is available in [`../fatawa_qa_dataset/`](../fatawa_qa_dataset/):
-`fatawa_qa.json` and `fatawa_qa.jsonl` with **71,673** question/answer records and book/page source fields. The viewer's **Q&A** module renders this dataset alongside the 813-book library in the same app.
+`fatawa_qa.json` and `fatawa_qa.jsonl` with **81,181** question/answer records and book/page source fields. The viewer's **Q&A** module renders this dataset alongside the 813-book library in the same app.
 
 ## Browser Support
 
