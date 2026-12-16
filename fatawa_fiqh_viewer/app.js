@@ -660,7 +660,7 @@
           '<div class="panel">' +
             '<h2>' + icon('info') + ' About the data in this viewer</h2>' +
             '<p class="sub" style="margin-top:8px">Each of the ' + nf(s.books) + ' records is a <b>book</b> from the Maktaba Jibreel library: metadata, table of contents, and page text. The book JSON does <b>not</b> store separate question and answer fields. Inside the Fatawa books, Urdu passages marked <b>سوال</b> and <b>جواب</b> are part of the page text; open a book and use the <b>Q&amp;A</b> tab in the reader to preview them.</p>' +
-            '<p class="sub" style="margin-top:8px">A separate extracted Q&amp;A dataset is also available: <b>71,673</b> question and answer pairs from <b>327</b> books. Use the <a href="#/qa"><b>Q&amp;A</b></a> section to browse, filter, search and open the source page of each pair.</p>' +
+            '<p class="sub" style="margin-top:8px">A separate extracted Q&amp;A dataset is also available: <b>81,181</b> question and answer pairs from <b>307</b> books. Use the <a href="#/qa"><b>Q&amp;A</b></a> section to browse, filter, search and open the source page of each pair.</p>' +
             '<div class="meta-chips" style="margin-top:12px"><span class="chip">فتاوی · 409 books</span><span class="chip">فقہ اور اصول فقہ · 404 books</span><span class="chip">Language: Urdu (ur)</span><span class="chip">Source: local .mjbz library</span></div>' +
           '</div>' +
           '<div class="panel">' +
@@ -1703,7 +1703,7 @@
 
   async function renderQAList(route, seq) {
     if (!QA_INDEX) {
-      $('#view').innerHTML = loadingHtml('Loading Q&A dataset…', 'Loading the index of 71,673 question and answer pairs from 327 books. This can take a moment on first open.');
+      $('#view').innerHTML = loadingHtml('Loading Q&A dataset…', 'Loading the index of 81,181 question and answer pairs from 307 books. This can take a moment on first open.');
     }
     try { await loadQaIndex(); } catch (err) {
       if (seq !== routeSeq) return;
