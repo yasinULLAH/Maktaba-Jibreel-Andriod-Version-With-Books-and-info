@@ -1,0 +1,67 @@
+name: Deploy Viewer to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'fatawa_fiqh_viewer/index.html'
+      - 'fatawa_fiqh_viewer/app.js'
+      - 'fatawa_fiqh_viewer/styles.css'
+      - 'fatawa_fiqh_viewer/data/**'
+      - '.github/workflows/deploy-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository (without LFS objects)
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 1
+
+      - name: Pull viewer data from Git LFS
+        run: git lfs pull --include="fatawa_fiqh_viewer/data/**"
+
+      - name: Build Pages site
+        run: |
+          rm -rf _site
+          mkdir -p _site/fatawa_fiqh_viewer
+          cp index.html _site/index.html
+          touch _site/.nojekyll
+          cp -r fatawa_fiqh_viewer/index.html \
+                fatawa_fiqh_viewer/styles.css \
+                fatawa_fiqh_viewer/app.js \
+                fatawa_fiqh_viewer/data \
+                _site/fatawa_fiqh_viewer/
+          du -sh _site
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -6,6 +6,10 @@ Offline HTML app for the `fatawa_fiqh_dataset` (813 Urdu Fatawa and Fiqh books f
 
 Double-click [`index.html`](./index.html). It works directly from disk (`file://`) — no server, no internet, no install.
 
+A copy of the entry page lives at the repository root ([`../index.html`](../index.html)) for GitHub Pages. Both pages run the same `app.js`, `styles.css` and `fatawa_fiqh_viewer/data/` files. The root page loads the folder assets with prefixed paths; if you change the HTML, update both files.
+
+GitHub Pages does not serve Git LFS files, so the repository workflow [`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml) pulls the LFS viewer data and deploys the site to Pages. See [`../thisProjectContext.md`](../thisProjectContext.md) for full project context.
+
 Optionally serve it locally:
 
 ```bash
