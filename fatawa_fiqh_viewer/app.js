@@ -4,6 +4,14 @@
   const INDEX = window.FATAWA_INDEX || { stats: {}, categories: [], books: [] };
   const BOOKS = INDEX.books || [];
   const BOOK_BY_ID = new Map(BOOKS.map(function (b) { return [String(b.id), b]; }));
+  // Base folder of app.js so the same app works from fatawa_fiqh_viewer/index.html
+  // and from the repository root index.html (GitHub Pages).
+  const DATA_BASE = (function () {
+    var sc = document.currentScript;
+    var src = sc ? (sc.getAttribute('src') || '') : '';
+    var i = src.lastIndexOf('/');
+    return i >= 0 ? src.slice(0, i + 1) : '';
+  })();
 
   const $ = function (sel, root) { return (root || document).querySelector(sel); };
   const $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -357,7 +365,7 @@
     if (!p) {
       p = new Promise(function (resolve, reject) {
         var s = document.createElement('script');
-        s.src = 'data/books/' + encodeURIComponent(id) + '.js';
+        s.src = DATA_BASE + 'data/books/' + encodeURIComponent(id) + '.js';
         s.async = true;
         s.onload = function () {
           var cacheObj = window.__MJB_BOOK_CACHE__ || {};
@@ -400,7 +408,7 @@
     if (!qaIndexPromise) {
       qaIndexPromise = new Promise(function (resolve, reject) {
         var s = document.createElement('script');
-        s.src = 'data/qa_index.js';
+        s.src = DATA_BASE + 'data/qa_index.js';
         s.async = true;
         s.onload = function () {
           s.remove();
@@ -432,7 +440,7 @@
     if (!p) {
       p = new Promise(function (resolve, reject) {
         var s = document.createElement('script');
-        s.src = 'data/qa/' + encodeURIComponent(bookId) + '.js';
+        s.src = DATA_BASE + 'data/qa/' + encodeURIComponent(bookId) + '.js';
         s.async = true;
         s.onload = function () {
           var cacheObj = window.__MJB_QA_CACHE__ || {};

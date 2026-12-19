@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fatawa &amp; Fiqh Library — Maktaba Jibreel Viewer</title>
+<meta name="description" content="Offline HTML viewer for the Maktaba Jibreel Fatawa and Fiqh dataset: 813 Urdu books with pages, TOC, search, bookmarks and exports.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0b6b4f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b6b4f'/%3E%3Cpath d='M17 18h12a9 9 0 0 1 9 9v22a7 7 0 0 0-7-7H17zM47 18H35a9 9 0 0 0-9 9v22a7 7 0 0 1 7-7h14z' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linejoin='round'/%3E%3Ccircle cx='40' cy='40' r='8' fill='none' stroke='%2334d399' stroke-width='3.4'/%3E%3Cpath d='m46 46 6 6' stroke='%2334d399' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>
+try {
+  var s = JSON.parse(localStorage.getItem('mjb-settings') || '{}');
+  var dark = s.theme === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  var FONTS = {
+    calibri: '"Calibri", "Segoe UI", Tahoma, "Noto Naskh Arabic", "Noto Nastaliq Urdu", Arial, sans-serif',
+    segoe: '"Segoe UI", Calibri, Tahoma, "Noto Naskh Arabic", "Noto Nastaliq Urdu", Arial, sans-serif',
+    arial: 'Arial, "Segoe UI", Tahoma, "Noto Naskh Arabic", "Noto Nastaliq Urdu", sans-serif',
+    tahoma: 'Tahoma, "Segoe UI", Calibri, "Noto Naskh Arabic", "Noto Nastaliq Urdu", Arial, sans-serif',
+    verdana: 'Verdana, "Segoe UI", Tahoma, "Noto Naskh Arabic", "Noto Nastaliq Urdu", Arial, sans-serif',
+    times: '"Times New Roman", "Noto Naskh Arabic", "Noto Nastaliq Urdu", "Segoe UI", serif',
+    georgia: 'Georgia, "Noto Naskh Arabic", "Noto Nastaliq Urdu", "Segoe UI", serif',
+    cambria: 'Cambria, "Noto Naskh Arabic", "Noto Nastaliq Urdu", "Segoe UI", serif',
+    consolas: 'Consolas, "Courier New", "Noto Naskh Arabic", "Noto Nastaliq Urdu", monospace',
+    nastaliq: '"Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Urdu Typesetting", "Noto Naskh Arabic", Calibri, "Segoe UI", serif',
+    naskh: '"Noto Naskh Arabic", "Noto Nastaliq Urdu", "Urdu Typesetting", Calibri, "Segoe UI", Tahoma, serif'
+  };
+  var f = FONTS[s.font] || FONTS.calibri;
+  ['--font-ui', '--font-ur', '--font-naskh', '--reader-font'].forEach(function (p) {
+    document.documentElement.style.setProperty(p, f);
+  });
+} catch (e) {}
+</script>
+<link rel="stylesheet" href="fatawa_fiqh_viewer/styles.css">
+</head>
+<body>
+<a class="skip" href="#view">Skip to content</a>
+
+<svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 4.5v17"/><path d="M8 6h8M8 10h8"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4.2-4.2"/></symbol>
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.4 6.4 20.3l1.1-6.2L3 9.7l6.2-.9z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-tools" viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 1-5.3 5.3L4 17v3h3l5.2-5.2a4 4 0 0 1 5.3-5.3l-2.5 2.5 2 2z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.4 1z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 21h16"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-qa" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</svg>
+
+<header class="appbar">
+  <div class="appbar-in">
+    <a class="brand" href="#/home" aria-label="Fatawa and Fiqh Library home">
+      <span class="brand-logo"><svg class="ic"><use href="#i-book"/></svg></span>
+      <span class="brand-text"><b>Fatawa &amp; Fiqh</b><small>Maktaba Jibreel Viewer</small></span>
+    </a>
+    <nav class="nav" id="main-nav" aria-label="Main navigation">
+      <a class="nav-link" href="#/home" data-nav="home"><svg class="ic"><use href="#i-home"/></svg><span>Home</span></a>
+      <a class="nav-link" href="#/library" data-nav="library"><svg class="ic"><use href="#i-book"/></svg><span>Library</span></a>
+      <a class="nav-link" href="#/qa" data-nav="qa"><svg class="ic"><use href="#i-qa"/></svg><span>Q&amp;A</span></a>
+      <a class="nav-link" href="#/categories" data-nav="categories"><svg class="ic"><use href="#i-folder"/></svg><span>Categories</span></a>
+      <a class="nav-link" href="#/search" data-nav="search"><svg class="ic"><use href="#i-search"/></svg><span>Search</span></a>
+      <a class="nav-link" href="#/saved" data-nav="saved"><svg class="ic"><use href="#i-bookmark"/></svg><span>Saved</span></a>
+      <a class="nav-link" href="#/stats" data-nav="stats"><svg class="ic"><use href="#i-chart"/></svg><span>Stats</span></a>
+      <a class="nav-link" href="#/tools" data-nav="tools"><svg class="ic"><use href="#i-tools"/></svg><span>Tools</span></a>
+      <a class="nav-link" href="#/settings" data-nav="settings"><svg class="ic"><use href="#i-settings"/></svg><span>Settings</span></a>
+    </nav>
+    <div class="appbar-actions">
+      <button class="icon-btn" id="theme-btn" type="button" title="Toggle theme" aria-label="Toggle light or dark theme">
+        <svg class="ic"><use href="#i-moon"/></svg>
+      </button>
+      <button class="icon-btn nav-toggle" id="nav-toggle" type="button" title="Menu" aria-label="Toggle navigation menu" aria-expanded="false">
+        <svg class="ic"><use href="#i-menu"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="view" class="view" tabindex="-1">
+  <div class="wrap">
+    <div class="loading-card" role="status" aria-live="polite">
+      <div class="loading-head"><span class="spinner"></span><div><b>Loading library…</b><span class="muted">Preparing 813 books and the Q&amp;A dataset.</span></div></div>
+      <div class="progress-track loading-track"><div class="progress-fill progress-indeterminate"></div></div>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>Fatawa &amp; Fiqh Library · 813 books from Maktaba Jibreel</span>
+    <span>Runs fully offline in your browser · Data stays on this device</span>
+  </div>
+</footer>
+
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+<dialog id="dlg" class="dlg"></dialog>
+
+<script src="fatawa_fiqh_viewer/data/index.js"></script>
+<script src="fatawa_fiqh_viewer/app.js"></script>
+</body>
+</html>
