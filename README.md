@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/Python-3.8%2B%20%7C%20PySide6%20GUI-3776ab?style=flat-square" alt="Python">
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Android%20%7C%20Cross--Platform-334155?style=flat-square" alt="Platform">
 </p>
-
+# https://drive.google.com/drive/folders/1Z6U-jcVx7-t2SLZ9wlXil9_UozFW2oTR
 ---
 
 ## Full Archive Download (PDF Books, PC & Android Versions)
