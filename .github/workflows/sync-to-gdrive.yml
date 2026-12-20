@@ -1,0 +1,89 @@
+name: Sync Data to Google Drive
+
+# Incrementally mirrors this repository's tracked files to:
+#   gdrive:all online darul ifta Scrapped Data by me Yasin/Maktaba-Jibreel
+# Only new/modified files are uploaded (see scripts/gdrive_sync.py).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'books/**'
+      - 'fatawa_qa_dataset/**'
+      - 'fatawa_fiqh_dataset/**'
+      - 'fatawa_fiqh_viewer/**'
+      - 'hadith_dataset/**'
+      - 'dist/**'
+      - 'Maktaba+Jibreel_1.3.3_APKPure.apk'
+      - 'MaktabaJibreelExtract.exe'
+      - 'scripts/gdrive_sync.py'
+      - '.github/workflows/sync-to-gdrive.yml'
+  schedule:
+    # Weekly safety-net sync (Sunday 02:00 UTC)
+    - cron: '0 2 * * 0'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (list what would be uploaded, upload nothing)'
+        required: false
+        default: false
+        type: boolean
+      delete_remote:
+        description: 'Also delete Drive files that no longer exist in the repo'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gdrive-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository (skip LFS content for now)
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Enable Git LFS
+        run: git lfs install --local
+
+      - name: Install rclone
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone
+          rclone version | head -n 1
+
+      - name: Configure rclone from RCLONE_CONF secret
+        env:
+          RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
+        run: |
+          if [ -z "$RCLONE_CONF" ]; then
+            echo "::error::Repository secret RCLONE_CONF is missing. Add your rclone.conf content to Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          mkdir -p ~/.config/rclone
+          printf '%s\n' "$RCLONE_CONF" > ~/.config/rclone/rclone.conf
+          chmod 600 ~/.config/rclone/rclone.conf
+          rclone listremotes
+
+      - name: Incremental sync to Google Drive
+        env:
+          GDRIVE_REMOTE: gdrive
+          GDRIVE_BASE_FOLDER: all online darul ifta Scrapped Data by me Yasin
+          GDRIVE_PROJECT_SUBFOLDER: Maktaba-Jibreel
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          DELETE_REMOTE: ${{ inputs.delete_remote && '1' || '' }}
+        run: python scripts/gdrive_sync.py
