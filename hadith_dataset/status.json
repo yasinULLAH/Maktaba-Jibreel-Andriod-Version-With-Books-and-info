@@ -1,0 +1,64 @@
+{
+  "folder": "hadith_dataset",
+  "institution": "Maktaba Jibreel Digital Library",
+  "location": "Local .mjbz library (books/)",
+  "website": "",
+  "languages": [
+    "ar",
+    "ur"
+  ],
+  "script": "build_hadith_dataset.py",
+  "status": "completed",
+  "has_been_run": true,
+  "is_done": true,
+  "last_done_date": "2026-12-20T04:57:56.936444+00:00",
+  "completed_count": 285,
+  "failed_count": 0,
+  "skipped_count": 210,
+  "discovered_count": 495,
+  "estimated_total_count": 495,
+  "remaining_count": 0,
+  "has_json": true,
+  "has_jsonl": true,
+  "dataset_total_bytes": 555382150,
+  "dataset_total_human": "529.65 MB",
+  "keywords": [
+    "حدیث",
+    "الحديث",
+    "صحیح",
+    "سنن",
+    "مسند",
+    "موطأ",
+    "مؤطا",
+    "شمائل",
+    "مشکاۃ",
+    "معانی الآثار",
+    "جامع ترمذی",
+    "جامع معمر",
+    "جامع لابن وهب"
+  ],
+  "categories": [
+    "الكتب العربية",
+    "حدیث شریف",
+    "درس نظامی",
+    "سیرت",
+    "فقہ اور اصول فقہ"
+  ],
+  "files_bytes": {
+    "README.md": 7891,
+    "build_hadith_dataset.py": 21724,
+    "hadith_books.json": 277691219,
+    "hadith_books.jsonl": 277690931,
+    "progress.json": 14746,
+    "status.json": 1694
+  },
+  "files_human": {
+    "README.md": "7.71 KB",
+    "build_hadith_dataset.py": "21.21 KB",
+    "hadith_books.json": "264.83 MB",
+    "hadith_books.jsonl": "264.83 MB",
+    "progress.json": "14.40 KB",
+    "status.json": "1.65 KB"
+  },
+  "notes": "Filtered from books/maktaba_jibreel_catalog.sqlite by category keywords (ANY match). Only books with extractable Unicode text are kept; image-only (عکسی) scans are skipped. has_text=true means at least one non-empty Content page exists."
+}

@@ -11,3 +11,5 @@ fatawa_fiqh_viewer/data/qa/*.js filter=lfs diff=lfs merge=lfs -text
 fatawa_fiqh_viewer/data/qa_index.js filter=lfs diff=lfs merge=lfs -text
 fatawa_qa_dataset/fatawa_qa.json filter=lfs diff=lfs merge=lfs -text
 fatawa_qa_dataset/fatawa_qa.jsonl filter=lfs diff=lfs merge=lfs -text
+hadith_dataset/hadith_books.json filter=lfs diff=lfs merge=lfs -text
+hadith_dataset/hadith_books.jsonl filter=lfs diff=lfs merge=lfs -text
