@@ -1,0 +1,53 @@
+{
+  "folder": "contemporary_dataset",
+  "institution": "Maktaba Jibreel Digital Library",
+  "location": "Local .mjbz library (books/)",
+  "website": "",
+  "languages": [
+    "ur"
+  ],
+  "script": "scripts/build_library_datasets.py",
+  "dataset": "contemporary",
+  "status": "completed",
+  "has_been_run": true,
+  "is_done": true,
+  "last_done_date": "2026-12-21T11:05:59.908290+00:00",
+  "completed_count": 6,
+  "failed_count": 0,
+  "skipped_count": 5,
+  "discovered_count": 11,
+  "estimated_total_count": 11,
+  "remaining_count": 0,
+  "has_json": false,
+  "has_jsonl": true,
+  "dataset_total_bytes": 710968,
+  "dataset_total_human": "694.30 KB",
+  "rules": {
+    "prefixes": [
+      "فنون عصریہ/"
+    ],
+    "languages": [
+      "ur"
+    ],
+    "min_chars": 5000
+  },
+  "categories": [
+    "فنون عصریہ/"
+  ],
+  "files_bytes": {
+    "README.md": 1794,
+    "contemporary_books.jsonl": 2895360,
+    "contemporary_books.jsonl.gz": 709152,
+    "progress.json": 483,
+    "status.json": 1333
+  },
+  "files_human": {
+    "README.md": "1.75 KB",
+    "contemporary_books.jsonl": "2.76 MB",
+    "contemporary_books.jsonl.gz": "692.53 KB",
+    "progress.json": "483 B",
+    "status.json": "1.30 KB"
+  },
+  "manifest": "..\\datasets_manifest.json",
+  "notes": "Astronomy, medicine and computing titles from the library (small, dated)."
+}

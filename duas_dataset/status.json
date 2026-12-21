@@ -1,0 +1,55 @@
+{
+  "folder": "duas_dataset",
+  "institution": "Maktaba Jibreel Digital Library",
+  "location": "Local .mjbz library (books/)",
+  "website": "",
+  "languages": [
+    "ur",
+    "en"
+  ],
+  "script": "scripts/build_library_datasets.py",
+  "dataset": "duas",
+  "status": "completed",
+  "has_been_run": true,
+  "is_done": true,
+  "last_done_date": "2026-12-21T11:05:59.932687+00:00",
+  "completed_count": 15,
+  "failed_count": 0,
+  "skipped_count": 6,
+  "discovered_count": 21,
+  "estimated_total_count": 21,
+  "remaining_count": 0,
+  "has_json": false,
+  "has_jsonl": true,
+  "dataset_total_bytes": 899682,
+  "dataset_total_human": "878.60 KB",
+  "rules": {
+    "prefixes": [
+      "دعائیں وظائف و عملیات/"
+    ],
+    "languages": [
+      "ur",
+      "en"
+    ],
+    "min_chars": 5000
+  },
+  "categories": [
+    "دعائیں وظائف و عملیات/"
+  ],
+  "files_bytes": {
+    "README.md": 1824,
+    "duas_books.jsonl": 4001205,
+    "duas_books.jsonl.gz": 897805,
+    "progress.json": 624,
+    "status.json": 1253
+  },
+  "files_human": {
+    "README.md": "1.78 KB",
+    "duas_books.jsonl": "3.82 MB",
+    "duas_books.jsonl.gz": "876.76 KB",
+    "progress.json": "624 B",
+    "status.json": "1.22 KB"
+  },
+  "manifest": "..\\datasets_manifest.json",
+  "notes": "Hisn al-Hasin (Urdu and English), adhkar, wazaif, dream interpretation dictionaries."
+}

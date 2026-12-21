@@ -1,0 +1,69 @@
+{
+  "folder": "dars_nizami_dataset",
+  "institution": "Maktaba Jibreel Digital Library",
+  "location": "Local .mjbz library (books/)",
+  "website": "",
+  "languages": [
+    "ur",
+    "ar"
+  ],
+  "script": "scripts/build_library_datasets.py",
+  "dataset": "dars_nizami",
+  "status": "completed",
+  "has_been_run": true,
+  "is_done": true,
+  "last_done_date": "2026-12-21T11:05:59.922680+00:00",
+  "completed_count": 90,
+  "failed_count": 0,
+  "skipped_count": 651,
+  "discovered_count": 741,
+  "estimated_total_count": 741,
+  "remaining_count": 0,
+  "has_json": false,
+  "has_jsonl": true,
+  "dataset_total_bytes": 15140533,
+  "dataset_total_human": "14.44 MB",
+  "rules": {
+    "prefixes": [
+      "درس نظامی/"
+    ],
+    "excludes_any": [
+      "حدیث",
+      "الحديث",
+      "صحیح",
+      "سنن",
+      "مسند",
+      "موطأ",
+      "مؤطا",
+      "شمائل",
+      "مشکاۃ",
+      "معانی الآثار",
+      "جامع ترمذی",
+      "جامع معمر"
+    ],
+    "languages": [
+      "ur",
+      "ar"
+    ],
+    "min_chars": 5000
+  },
+  "categories": [
+    "درس نظامی/"
+  ],
+  "files_bytes": {
+    "README.md": 2164,
+    "dars_nizami_books.jsonl": 70405238,
+    "dars_nizami_books.jsonl.gz": 15110855,
+    "progress.json": 28010,
+    "status.json": 1668
+  },
+  "files_human": {
+    "README.md": "2.11 KB",
+    "dars_nizami_books.jsonl": "67.14 MB",
+    "dars_nizami_books.jsonl.gz": "14.41 MB",
+    "progress.json": "27.35 KB",
+    "status.json": "1.63 KB"
+  },
+  "manifest": "..\\datasets_manifest.json",
+  "notes": "Madrasa curriculum: fiqh, usul, nahw, sarf, balagha, mantiq, falsafa, aqeedah texts and their Urdu commentaries. درجہ (year) is in the path."
+}

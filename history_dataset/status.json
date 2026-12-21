@@ -1,0 +1,57 @@
+{
+  "folder": "history_dataset",
+  "institution": "Maktaba Jibreel Digital Library",
+  "location": "Local .mjbz library (books/)",
+  "website": "",
+  "languages": [
+    "ur",
+    "ar"
+  ],
+  "script": "scripts/build_library_datasets.py",
+  "dataset": "history",
+  "status": "completed",
+  "has_been_run": true,
+  "is_done": true,
+  "last_done_date": "2026-12-21T11:05:59.968014+00:00",
+  "completed_count": 63,
+  "failed_count": 0,
+  "skipped_count": 5,
+  "discovered_count": 68,
+  "estimated_total_count": 68,
+  "remaining_count": 0,
+  "has_json": false,
+  "has_jsonl": true,
+  "dataset_total_bytes": 11200810,
+  "dataset_total_human": "10.68 MB",
+  "rules": {
+    "prefixes": [
+      "تاریخ جغرافیہ و ممالک/",
+      "الكتب العربية/التاريخ/"
+    ],
+    "languages": [
+      "ur",
+      "ar"
+    ],
+    "min_chars": 5000
+  },
+  "categories": [
+    "تاریخ جغرافیہ و ممالک/",
+    "الكتب العربية/التاريخ/"
+  ],
+  "files_bytes": {
+    "README.md": 1926,
+    "history_books.jsonl": 47003663,
+    "history_books.jsonl.gz": 11198198,
+    "progress.json": 1129,
+    "status.json": 1483
+  },
+  "files_human": {
+    "README.md": "1.88 KB",
+    "history_books.jsonl": "44.83 MB",
+    "history_books.jsonl.gz": "10.68 MB",
+    "progress.json": "1.10 KB",
+    "status.json": "1.45 KB"
+  },
+  "manifest": "..\\datasets_manifest.json",
+  "notes": "Urdu translations of at-Tabari, Ibn Kathir, Ibn Khaldun, Ibn Sa'd, Tarikh Da'wat-o-Azimat, travelogues, and Arabic Tarikh at-Tabari."
+}

@@ -1,0 +1,56 @@
+{
+  "folder": "arabic_books_dataset",
+  "institution": "Maktaba Jibreel Digital Library",
+  "location": "Local .mjbz library (books/)",
+  "website": "",
+  "languages": [
+    "ar"
+  ],
+  "script": "scripts/build_library_datasets.py",
+  "dataset": "arabic_books",
+  "status": "completed",
+  "has_been_run": true,
+  "is_done": true,
+  "last_done_date": "2026-12-21T11:05:59.897680+00:00",
+  "completed_count": 315,
+  "failed_count": 0,
+  "skipped_count": 3,
+  "discovered_count": 318,
+  "estimated_total_count": 318,
+  "remaining_count": 0,
+  "has_json": false,
+  "has_jsonl": true,
+  "dataset_total_bytes": 94330156,
+  "dataset_total_human": "89.96 MB",
+  "rules": {
+    "prefixes": [
+      "الكتب العربية/"
+    ],
+    "excludes": [
+      "الكتب العربية/التاريخ/"
+    ],
+    "languages": [
+      "ar"
+    ],
+    "min_chars": 5000
+  },
+  "categories": [
+    "الكتب العربية/"
+  ],
+  "files_bytes": {
+    "README.md": 1995,
+    "arabic_books_books.jsonl": 392095904,
+    "arabic_books_books.jsonl.gz": 94324569,
+    "progress.json": 4110,
+    "status.json": 1477
+  },
+  "files_human": {
+    "README.md": "1.95 KB",
+    "arabic_books_books.jsonl": "373.93 MB",
+    "arabic_books_books.jsonl.gz": "89.95 MB",
+    "progress.json": "4.01 KB",
+    "status.json": "1.44 KB"
+  },
+  "manifest": "..\\datasets_manifest.json",
+  "notes": "Arabic originals: al-Mabsut, Bada'i as-Sana'i, Radd al-Muhtar, al-Hidaya commentaries, Kuwaiti Fiqh Encyclopedia, Fatawa Hindiyya, Lisan al-Arab, I'rab al-Qur'an."
+}

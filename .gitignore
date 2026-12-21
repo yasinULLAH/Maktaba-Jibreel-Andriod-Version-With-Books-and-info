@@ -7,3 +7,9 @@ dist/settings.json
 /settings.json
 books/maktaba_jibreel_catalog.sqlite.building*
 *.sqlite.building
+
+# Datasets: the repository carries one gzip-compressed JSONL per dataset.
+# Raw .jsonl (build state) and the redundant JSON arrays stay local only.
+*_dataset/*.jsonl
+*_dataset/*_books.json
+fatawa_qa_dataset/fatawa_qa.json

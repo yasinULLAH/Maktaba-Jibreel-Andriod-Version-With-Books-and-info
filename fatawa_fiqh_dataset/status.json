@@ -7,43 +7,42 @@
     "ur"
   ],
   "script": "build_fatawa_fiqh_dataset.py",
+  "dataset": "fatawa_fiqh",
   "status": "completed",
   "has_been_run": true,
   "is_done": true,
-  "last_done_date": "2026-12-15T05:36:13.658823+00:00",
+  "last_done_date": "2026-12-21T11:05:59.938224+00:00",
   "completed_count": 813,
   "failed_count": 0,
+  "skipped_count": 0,
   "discovered_count": 813,
   "estimated_total_count": 813,
   "remaining_count": 0,
-  "has_json": true,
+  "has_json": false,
   "has_jsonl": true,
-  "dataset_total_bytes": 981155154,
-  "dataset_total_human": "935.70 MB",
-  "keywords": [
-    "فتاوی",
-    "فتوی",
-    "فقہ"
-  ],
+  "dataset_total_bytes": 112728516,
+  "dataset_total_human": "107.51 MB",
+  "rules": {},
   "categories": [
     "فتاوی",
     "فقہ اور اصول فقہ"
   ],
   "files_bytes": {
-    "README.md": 6107,
+    "README.md": 6108,
     "build_fatawa_fiqh_dataset.py": 18783,
-    "fatawa_fiqh_books.json": 490577985,
     "fatawa_fiqh_books.jsonl": 490577169,
+    "fatawa_fiqh_books.jsonl.gz": 112717248,
     "progress.json": 9775,
-    "status.json": 1398
+    "status.json": 1493
   },
   "files_human": {
     "README.md": "5.96 KB",
     "build_fatawa_fiqh_dataset.py": "18.34 KB",
-    "fatawa_fiqh_books.json": "467.85 MB",
     "fatawa_fiqh_books.jsonl": "467.85 MB",
+    "fatawa_fiqh_books.jsonl.gz": "107.50 MB",
     "progress.json": "9.55 KB",
-    "status.json": "1.37 KB"
+    "status.json": "1.46 KB"
   },
+  "manifest": "..\\datasets_manifest.json",
   "notes": "Filtered from books/maktaba_jibreel_catalog.sqlite by category keywords (ANY match). has_text=true means at least one non-empty Content page exists; image-only (عکسی) books often contain only short footer text, so filter with text_length/total_pages_with_text."
 }

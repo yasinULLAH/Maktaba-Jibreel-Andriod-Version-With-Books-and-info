@@ -44,6 +44,15 @@ This repository houses the complete structured **Maktaba Jibreel** digital libra
 Maktaba-Jibreel-Andriod-Version-With-Books-and-info/
 ├── .github/workflows/generate-metadata.yml
 ├── README.md
+├── DATASETS.md                                                         # Dataset catalogue (16 datasets)
+├── datasets_manifest.json                                              # Machine-readable dataset index
+├── scripts/
+│   ├── mj_dataset_lib.py                                               # Shared extraction helpers
+│   ├── build_quran_dataset.py                                          # Ayah-aligned Qur'an corpus
+│   └── build_library_datasets.py                                       # 13 category packs
+├── quran_dataset/                                                      # Ayah-aligned tafsir + translations
+├── arabic_books_dataset/ … contemporary_dataset/                       # Category packs (see DATASETS.md)
+├── fatawa_fiqh_dataset/ · fatawa_qa_dataset/ · hadith_dataset/         # Earlier datasets
 ├── Maktaba+Jibreel_1.3.3_APKPure.apk
 ├── MaktabaJibreelExtract.exe                                            # Standalone Windows GUI (Git LFS, easy access)
 ├── dist/
@@ -191,6 +200,44 @@ python "books\Maktaba Jibreel Data Extract Software\extract_mjbz_json.py" --mode
 ```
 
 </details>
+
+---
+
+## Extracted Datasets (16 datasets, ≈ 0.93 GB compressed)
+
+Every text-bearing book in the library — **3,341 of 5,181** — has been exported into
+categorised datasets with a shared schema. The remaining 1,840 are image-only (عکسی)
+scans that need OCR. Each dataset ships **one** payload, `<dataset>_books.jsonl.gz`
+(uncompressed ≈ 7 GB total). See **[`DATASETS.md`](DATASETS.md)** for the full catalogue,
+coverage table and record schema, or the machine-readable
+**[`datasets_manifest.json`](datasets_manifest.json)**.
+
+| Dataset | Books | Size | Contents |
+| --- | --- | --- | --- |
+| [`quran_dataset/`](quran_dataset/) | 175 | 365 MB | **Ayah-aligned Qur'an corpus** — 253,917 ayah records, 6,348 parallel ayahs, 25 translations, 30 tafsirs |
+| [`fatawa_fiqh_dataset/`](fatawa_fiqh_dataset/) | 813 | 108 MB | Fatawa & fiqh books |
+| [`fatawa_qa_dataset/`](fatawa_qa_dataset/) | 81,181 Q&A | 58 MB | Extracted question/answer pairs |
+| [`arabic_books_dataset/`](arabic_books_dataset/) | 315 | 90 MB | Arabic fiqh, fatawa, lexicons, tafsir |
+| [`periodicals_dataset/`](periodicals_dataset/) | 757 | 56 MB | 29 journals, 1971–2019 |
+| [`islahi_dataset/`](islahi_dataset/) | 623 | 53 MB | Sermons, malfuzat, ethics, Sufism |
+| [`hadith_dataset/`](hadith_dataset/) | 285 | 57 MB | Hadith texts, translations, commentaries |
+| [`khatm_nubuwwat_dataset/`](khatm_nubuwwat_dataset/) | 116 | 36 MB | Finality of prophethood literature |
+| [`seerah_dataset/`](seerah_dataset/) | 185 | 22 MB | Seerah, Companions, shamail, dalail |
+| [`dars_nizami_dataset/`](dars_nizami_dataset/) | 90 | 14 MB | Madrasa curriculum texts & commentaries |
+| [`history_dataset/`](history_dataset/) | 63 | 11 MB | Tabari, Ibn Kathir, Ibn Khaldun, travelogues |
+| [`lughat_dataset/`](lughat_dataset/) | 10 | 9.5 MB | Dictionaries & Qur'anic glossaries |
+| [`adab_dataset/`](adab_dataset/) | 23 | 5.7 MB | Letters, encyclopedias, grammar, poetry |
+| [`aqeedah_dataset/`](aqeedah_dataset/) | 30 | 2.5 MB | Creed and kalam |
+| [`duas_dataset/`](duas_dataset/) | 15 | 0.9 MB | Duas, wazaif, dream interpretation |
+| [`contemporary_dataset/`](contemporary_dataset/) | 6 | 0.7 MB | Astronomy, medicine, computing |
+
+Builders (standard library only, resumable, skip scans automatically):
+
+```bash
+python scripts/build_quran_dataset.py              # ayah-aligned Qur'an corpus
+python scripts/build_library_datasets.py --all     # every category pack
+python scripts/compress_datasets.py                # refresh the .jsonl.gz payloads
+```
 
 ---
 

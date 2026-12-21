@@ -1,0 +1,53 @@
+{
+  "folder": "aqeedah_dataset",
+  "institution": "Maktaba Jibreel Digital Library",
+  "location": "Local .mjbz library (books/)",
+  "website": "",
+  "languages": [
+    "ur"
+  ],
+  "script": "scripts/build_library_datasets.py",
+  "dataset": "aqeedah",
+  "status": "completed",
+  "has_been_run": true,
+  "is_done": true,
+  "last_done_date": "2026-12-21T11:05:59.885432+00:00",
+  "completed_count": 30,
+  "failed_count": 0,
+  "skipped_count": 4,
+  "discovered_count": 34,
+  "estimated_total_count": 34,
+  "remaining_count": 0,
+  "has_json": false,
+  "has_jsonl": true,
+  "dataset_total_bytes": 2574605,
+  "dataset_total_human": "2.46 MB",
+  "rules": {
+    "prefixes": [
+      "عقائد و علم الکلام/"
+    ],
+    "languages": [
+      "ur"
+    ],
+    "min_chars": 5000
+  },
+  "categories": [
+    "عقائد و علم الکلام/"
+  ],
+  "files_bytes": {
+    "README.md": 1782,
+    "aqeedah_books.jsonl": 10258253,
+    "aqeedah_books.jsonl.gz": 2572605,
+    "progress.json": 726,
+    "status.json": 1274
+  },
+  "files_human": {
+    "README.md": "1.74 KB",
+    "aqeedah_books.jsonl": "9.78 MB",
+    "aqeedah_books.jsonl.gz": "2.45 MB",
+    "progress.json": "726 B",
+    "status.json": "1.24 KB"
+  },
+  "manifest": "..\\datasets_manifest.json",
+  "notes": "Creed, theology, death and the hereafter, Dajjal, eschatology."
+}

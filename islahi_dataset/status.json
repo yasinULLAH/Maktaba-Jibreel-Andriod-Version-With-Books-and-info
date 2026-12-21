@@ -1,0 +1,53 @@
+{
+  "folder": "islahi_dataset",
+  "institution": "Maktaba Jibreel Digital Library",
+  "location": "Local .mjbz library (books/)",
+  "website": "",
+  "languages": [
+    "ur"
+  ],
+  "script": "scripts/build_library_datasets.py",
+  "dataset": "islahi",
+  "status": "completed",
+  "has_been_run": true,
+  "is_done": true,
+  "last_done_date": "2026-12-21T11:05:59.982069+00:00",
+  "completed_count": 623,
+  "failed_count": 0,
+  "skipped_count": 254,
+  "discovered_count": 877,
+  "estimated_total_count": 877,
+  "remaining_count": 0,
+  "has_json": false,
+  "has_jsonl": true,
+  "dataset_total_bytes": 55445121,
+  "dataset_total_human": "52.88 MB",
+  "rules": {
+    "prefixes": [
+      "اصلاحی کتب/"
+    ],
+    "languages": [
+      "ur"
+    ],
+    "min_chars": 5000
+  },
+  "categories": [
+    "اصلاحی کتب/"
+  ],
+  "files_bytes": {
+    "README.md": 1911,
+    "islahi_books.jsonl": 227178828,
+    "islahi_books.jsonl.gz": 55425938,
+    "progress.json": 17773,
+    "status.json": 1410
+  },
+  "files_human": {
+    "README.md": "1.87 KB",
+    "islahi_books.jsonl": "216.65 MB",
+    "islahi_books.jsonl.gz": "52.86 MB",
+    "progress.json": "17.36 KB",
+    "status.json": "1.38 KB"
+  },
+  "manifest": "..\\datasets_manifest.json",
+  "notes": "Speeches/lectures (خطبات، مواعظ، ملفوظات، تقاریر), ethics and manners, virtues and tabligh, Sufism, rights of people, asceticism, poetry."
+}

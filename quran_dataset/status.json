@@ -1,0 +1,64 @@
+{
+  "folder": "quran_dataset",
+  "institution": "Maktaba Jibreel Digital Library",
+  "location": "Local .mjbz library (books/)",
+  "website": "",
+  "languages": [
+    "ar",
+    "ur",
+    "en"
+  ],
+  "script": "build_quran_dataset.py",
+  "dataset": "quran",
+  "status": "completed",
+  "has_been_run": true,
+  "is_done": true,
+  "last_done_date": "2026-12-21T11:06:00.031336+00:00",
+  "completed_count": 175,
+  "failed_count": 0,
+  "skipped_count": 33,
+  "discovered_count": 208,
+  "estimated_total_count": 208,
+  "remaining_count": 0,
+  "has_json": true,
+  "has_jsonl": true,
+  "dataset_total_bytes": 382961753,
+  "dataset_total_human": "365.22 MB",
+  "rules": {
+    "category_prefixes": [
+      "قرآن کریم"
+    ],
+    "keywords": [
+      "قرآن کریم"
+    ]
+  },
+  "categories": [
+    "قرآن کریم"
+  ],
+  "files_bytes": {
+    "README.md": 5366,
+    "progress.json": 3669,
+    "quran_ayahs.jsonl": 629355670,
+    "quran_ayahs.jsonl.gz": 125903657,
+    "quran_books.jsonl": 577052562,
+    "quran_books.jsonl.gz": 140713252,
+    "quran_index.json": 209795,
+    "quran_parallel.jsonl": 474489424,
+    "quran_parallel.jsonl.gz": 116129720,
+    "status.json": 1660
+  },
+  "files_human": {
+    "README.md": "5.24 KB",
+    "progress.json": "3.58 KB",
+    "quran_ayahs.jsonl": "600.20 MB",
+    "quran_ayahs.jsonl.gz": "120.07 MB",
+    "quran_books.jsonl": "550.32 MB",
+    "quran_books.jsonl.gz": "134.19 MB",
+    "quran_index.json": "204.88 KB",
+    "quran_parallel.jsonl": "452.51 MB",
+    "quran_parallel.jsonl.gz": "110.75 MB",
+    "status.json": "1.62 KB"
+  },
+  "manifest": "..\\datasets_manifest.json",
+  "notes": "Ayah-aligned Qur'an corpus. quran_alignment=ref/positional books have one record per surah:ayah (ayah 0 = basmala). page-only books are stored page-by-page only. Original <qr>/<ur>/<ar> markup is stripped; footnotes are kept in the footnotes field."
+}

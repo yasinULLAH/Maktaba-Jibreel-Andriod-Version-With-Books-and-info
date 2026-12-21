@@ -1,0 +1,32 @@
+{
+  "total_saved": 10,
+  "completed_count": 10,
+  "failed_count": 0,
+  "skipped_count": 10,
+  "last_updated": "2026-12-21T10:47:00.252618+00:00",
+  "completed": [
+    "743",
+    "3238",
+    "2620",
+    "2621",
+    "3241",
+    "3239",
+    "4913",
+    "5042",
+    "3240",
+    "3052"
+  ],
+  "failed": {},
+  "skipped": {
+    "744": "scan-only (text_length=8)",
+    "745": "scan-only (text_length=8)",
+    "748": "scan-only (text_length=8)",
+    "747": "scan-only (text_length=8)",
+    "746": "scan-only (text_length=8)",
+    "751": "scan-only (text_length=8)",
+    "750": "scan-only (text_length=8)",
+    "752": "scan-only (text_length=8)",
+    "753": "scan-only (text_length=8)",
+    "3280": "scan-only (text_length=2512)"
+  }
+}

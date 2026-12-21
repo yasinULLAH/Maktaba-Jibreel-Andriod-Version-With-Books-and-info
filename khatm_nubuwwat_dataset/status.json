@@ -1,0 +1,53 @@
+{
+  "folder": "khatm_nubuwwat_dataset",
+  "institution": "Maktaba Jibreel Digital Library",
+  "location": "Local .mjbz library (books/)",
+  "website": "",
+  "languages": [
+    "ur"
+  ],
+  "script": "scripts/build_library_datasets.py",
+  "dataset": "khatm_nubuwwat",
+  "status": "completed",
+  "has_been_run": true,
+  "is_done": true,
+  "last_done_date": "2026-12-21T11:05:59.993887+00:00",
+  "completed_count": 116,
+  "failed_count": 0,
+  "skipped_count": 18,
+  "discovered_count": 134,
+  "estimated_total_count": 134,
+  "remaining_count": 0,
+  "has_json": false,
+  "has_jsonl": true,
+  "dataset_total_bytes": 37399410,
+  "dataset_total_human": "35.67 MB",
+  "rules": {
+    "prefixes": [
+      "ختم نبوت/"
+    ],
+    "languages": [
+      "ur"
+    ],
+    "min_chars": 5000
+  },
+  "categories": [
+    "ختم نبوت/"
+  ],
+  "files_bytes": {
+    "README.md": 1862,
+    "khatm_nubuwwat_books.jsonl": 147292710,
+    "khatm_nubuwwat_books.jsonl.gz": 37395698,
+    "progress.json": 2377,
+    "status.json": 1335
+  },
+  "files_human": {
+    "README.md": "1.82 KB",
+    "khatm_nubuwwat_books.jsonl": "140.47 MB",
+    "khatm_nubuwwat_books.jsonl.gz": "35.66 MB",
+    "progress.json": "2.32 KB",
+    "status.json": "1.30 KB"
+  },
+  "manifest": "..\\datasets_manifest.json",
+  "notes": "Finality of prophethood literature, Ahmadiyya/Qadiani rebuttals and the 1974 National Assembly report."
+}

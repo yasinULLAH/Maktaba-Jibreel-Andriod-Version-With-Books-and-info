@@ -13,3 +13,8 @@ fatawa_qa_dataset/fatawa_qa.json filter=lfs diff=lfs merge=lfs -text
 fatawa_qa_dataset/fatawa_qa.jsonl filter=lfs diff=lfs merge=lfs -text
 hadith_dataset/hadith_books.json filter=lfs diff=lfs merge=lfs -text
 hadith_dataset/hadith_books.jsonl filter=lfs diff=lfs merge=lfs -text
+*_dataset/*_books.json filter=lfs diff=lfs merge=lfs -text
+*_dataset/*_books.jsonl filter=lfs diff=lfs merge=lfs -text
+*_dataset/*.jsonl.gz filter=lfs diff=lfs merge=lfs -text
+quran_dataset/quran_ayahs.jsonl filter=lfs diff=lfs merge=lfs -text
+quran_dataset/quran_parallel.jsonl filter=lfs diff=lfs merge=lfs -text

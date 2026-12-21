@@ -1,0 +1,53 @@
+{
+  "folder": "seerah_dataset",
+  "institution": "Maktaba Jibreel Digital Library",
+  "location": "Local .mjbz library (books/)",
+  "website": "",
+  "languages": [
+    "ur"
+  ],
+  "script": "scripts/build_library_datasets.py",
+  "dataset": "seerah",
+  "status": "completed",
+  "has_been_run": true,
+  "is_done": true,
+  "last_done_date": "2026-12-21T11:06:00.042810+00:00",
+  "completed_count": 185,
+  "failed_count": 0,
+  "skipped_count": 47,
+  "discovered_count": 232,
+  "estimated_total_count": 232,
+  "remaining_count": 0,
+  "has_json": false,
+  "has_jsonl": true,
+  "dataset_total_bytes": 22733866,
+  "dataset_total_human": "21.68 MB",
+  "rules": {
+    "prefixes": [
+      "سیرت/"
+    ],
+    "languages": [
+      "ur"
+    ],
+    "min_chars": 5000
+  },
+  "categories": [
+    "سیرت/"
+  ],
+  "files_bytes": {
+    "README.md": 1829,
+    "progress.json": 4309,
+    "seerah_books.jsonl": 93568428,
+    "seerah_books.jsonl.gz": 22728233,
+    "status.json": 1324
+  },
+  "files_human": {
+    "README.md": "1.79 KB",
+    "progress.json": "4.21 KB",
+    "seerah_books.jsonl": "89.23 MB",
+    "seerah_books.jsonl.gz": "21.68 MB",
+    "status.json": "1.29 KB"
+  },
+  "manifest": "..\\datasets_manifest.json",
+  "notes": "Prophetic biography, Companions, elders, prophets, shamail and prophetic proofs (دلائل النبوۃ)."
+}

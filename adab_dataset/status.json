@@ -1,0 +1,55 @@
+{
+  "folder": "adab_dataset",
+  "institution": "Maktaba Jibreel Digital Library",
+  "location": "Local .mjbz library (books/)",
+  "website": "",
+  "languages": [
+    "ur",
+    "ar"
+  ],
+  "script": "scripts/build_library_datasets.py",
+  "dataset": "adab",
+  "status": "completed",
+  "has_been_run": true,
+  "is_done": true,
+  "last_done_date": "2026-12-21T11:05:59.873445+00:00",
+  "completed_count": 23,
+  "failed_count": 0,
+  "skipped_count": 30,
+  "discovered_count": 53,
+  "estimated_total_count": 53,
+  "remaining_count": 0,
+  "has_json": false,
+  "has_jsonl": true,
+  "dataset_total_bytes": 6014517,
+  "dataset_total_human": "5.74 MB",
+  "rules": {
+    "prefixes": [
+      "زبان و ادب/"
+    ],
+    "languages": [
+      "ur",
+      "ar"
+    ],
+    "min_chars": 5000
+  },
+  "categories": [
+    "زبان و ادب/"
+  ],
+  "files_bytes": {
+    "README.md": 1798,
+    "adab_books.jsonl": 23189968,
+    "adab_books.jsonl.gz": 6011520,
+    "progress.json": 1781,
+    "status.json": 1216
+  },
+  "files_human": {
+    "README.md": "1.76 KB",
+    "adab_books.jsonl": "22.12 MB",
+    "adab_books.jsonl.gz": "5.73 MB",
+    "progress.json": "1.74 KB",
+    "status.json": "1.19 KB"
+  },
+  "manifest": "..\\datasets_manifest.json",
+  "notes": "Letters of scholars (مکتوبات), encyclopedias, Arabic grammar and poetry."
+}

@@ -1,0 +1,329 @@
+{
+  "generated_at": "2026-12-21T11:06:15.453537+00:00",
+  "source": "maktaba_jibreel",
+  "library_books": 5181,
+  "datasets": [
+    {
+      "folder": "adab_dataset",
+      "dataset": "adab",
+      "script": "scripts/build_library_datasets.py",
+      "books": 23,
+      "skipped": 30,
+      "failed": 0,
+      "languages": [
+        "ur",
+        "ar"
+      ],
+      "categories": [
+        "زبان و ادب/"
+      ],
+      "size_bytes": 6014517,
+      "size_human": "5.74 MB",
+      "last_done_date": "2026-12-21T11:05:59.873445+00:00",
+      "status": "completed",
+      "notes": "Letters of scholars (مکتوبات), encyclopedias, Arabic grammar and poetry."
+    },
+    {
+      "folder": "aqeedah_dataset",
+      "dataset": "aqeedah",
+      "script": "scripts/build_library_datasets.py",
+      "books": 30,
+      "skipped": 4,
+      "failed": 0,
+      "languages": [
+        "ur"
+      ],
+      "categories": [
+        "عقائد و علم الکلام/"
+      ],
+      "size_bytes": 2574605,
+      "size_human": "2.46 MB",
+      "last_done_date": "2026-12-21T11:05:59.885432+00:00",
+      "status": "completed",
+      "notes": "Creed, theology, death and the hereafter, Dajjal, eschatology."
+    },
+    {
+      "folder": "arabic_books_dataset",
+      "dataset": "arabic_books",
+      "script": "scripts/build_library_datasets.py",
+      "books": 315,
+      "skipped": 3,
+      "failed": 0,
+      "languages": [
+        "ar"
+      ],
+      "categories": [
+        "الكتب العربية/"
+      ],
+      "size_bytes": 94330156,
+      "size_human": "89.96 MB",
+      "last_done_date": "2026-12-21T11:05:59.897680+00:00",
+      "status": "completed",
+      "notes": "Arabic originals: al-Mabsut, Bada'i as-Sana'i, Radd al-Muhtar, al-Hidaya commentaries, Kuwaiti Fiqh Encyclopedia, Fatawa Hindiyya, Lisan al-Arab, I'rab al-Qur'an."
+    },
+    {
+      "folder": "contemporary_dataset",
+      "dataset": "contemporary",
+      "script": "scripts/build_library_datasets.py",
+      "books": 6,
+      "skipped": 5,
+      "failed": 0,
+      "languages": [
+        "ur"
+      ],
+      "categories": [
+        "فنون عصریہ/"
+      ],
+      "size_bytes": 710968,
+      "size_human": "694.30 KB",
+      "last_done_date": "2026-12-21T11:05:59.908290+00:00",
+      "status": "completed",
+      "notes": "Astronomy, medicine and computing titles from the library (small, dated)."
+    },
+    {
+      "folder": "dars_nizami_dataset",
+      "dataset": "dars_nizami",
+      "script": "scripts/build_library_datasets.py",
+      "books": 90,
+      "skipped": 651,
+      "failed": 0,
+      "languages": [
+        "ur",
+        "ar"
+      ],
+      "categories": [
+        "درس نظامی/"
+      ],
+      "size_bytes": 15140533,
+      "size_human": "14.44 MB",
+      "last_done_date": "2026-12-21T11:05:59.922680+00:00",
+      "status": "completed",
+      "notes": "Madrasa curriculum: fiqh, usul, nahw, sarf, balagha, mantiq, falsafa, aqeedah texts and their Urdu commentaries. درجہ (year) is in the path."
+    },
+    {
+      "folder": "duas_dataset",
+      "dataset": "duas",
+      "script": "scripts/build_library_datasets.py",
+      "books": 15,
+      "skipped": 6,
+      "failed": 0,
+      "languages": [
+        "ur",
+        "en"
+      ],
+      "categories": [
+        "دعائیں وظائف و عملیات/"
+      ],
+      "size_bytes": 899682,
+      "size_human": "878.60 KB",
+      "last_done_date": "2026-12-21T11:05:59.932687+00:00",
+      "status": "completed",
+      "notes": "Hisn al-Hasin (Urdu and English), adhkar, wazaif, dream interpretation dictionaries."
+    },
+    {
+      "folder": "fatawa_fiqh_dataset",
+      "dataset": "fatawa_fiqh",
+      "script": "build_fatawa_fiqh_dataset.py",
+      "books": 813,
+      "skipped": 0,
+      "failed": 0,
+      "languages": [
+        "ur"
+      ],
+      "categories": [
+        "فتاوی",
+        "فقہ اور اصول فقہ"
+      ],
+      "size_bytes": 112728516,
+      "size_human": "107.51 MB",
+      "last_done_date": "2026-12-21T11:05:59.938224+00:00",
+      "status": "completed",
+      "notes": "Filtered from books/maktaba_jibreel_catalog.sqlite by category keywords (ANY match). has_text=true means at least one non-empty Content page exists; image-only (عکسی) books often contain only short footer text, so filter with text_length/total_pages_with_text."
+    },
+    {
+      "folder": "fatawa_qa_dataset",
+      "dataset": "fatawa_qa",
+      "script": "build_fatawa_qa_dataset.py",
+      "books": 81181,
+      "skipped": 0,
+      "failed": 0,
+      "languages": [
+        "ur"
+      ],
+      "categories": [],
+      "size_bytes": 60501244,
+      "size_human": "57.70 MB",
+      "last_done_date": "2026-12-21T11:05:59.953370+00:00",
+      "status": "completed",
+      "notes": "Question/answer pairs extracted from the 813 fatawa/fiqh books. The dataset counts records, not books: 81,181 Q&A pairs from 307 books."
+    },
+    {
+      "folder": "hadith_dataset",
+      "dataset": "hadith",
+      "script": "build_hadith_dataset.py",
+      "books": 285,
+      "skipped": 210,
+      "failed": 0,
+      "languages": [
+        "ar",
+        "ur"
+      ],
+      "categories": [
+        "الكتب العربية",
+        "حدیث شریف",
+        "درس نظامی",
+        "سیرت",
+        "فقہ اور اصول فقہ"
+      ],
+      "size_bytes": 59691731,
+      "size_human": "56.93 MB",
+      "last_done_date": "2026-12-21T11:05:59.957284+00:00",
+      "status": "completed",
+      "notes": "Filtered from books/maktaba_jibreel_catalog.sqlite by category keywords (ANY match). Only books with extractable Unicode text are kept; image-only (عکسی) scans are skipped. has_text=true means at least one non-empty Content page exists."
+    },
+    {
+      "folder": "history_dataset",
+      "dataset": "history",
+      "script": "scripts/build_library_datasets.py",
+      "books": 63,
+      "skipped": 5,
+      "failed": 0,
+      "languages": [
+        "ur",
+        "ar"
+      ],
+      "categories": [
+        "تاریخ جغرافیہ و ممالک/",
+        "الكتب العربية/التاريخ/"
+      ],
+      "size_bytes": 11200810,
+      "size_human": "10.68 MB",
+      "last_done_date": "2026-12-21T11:05:59.968014+00:00",
+      "status": "completed",
+      "notes": "Urdu translations of at-Tabari, Ibn Kathir, Ibn Khaldun, Ibn Sa'd, Tarikh Da'wat-o-Azimat, travelogues, and Arabic Tarikh at-Tabari."
+    },
+    {
+      "folder": "islahi_dataset",
+      "dataset": "islahi",
+      "script": "scripts/build_library_datasets.py",
+      "books": 623,
+      "skipped": 254,
+      "failed": 0,
+      "languages": [
+        "ur"
+      ],
+      "categories": [
+        "اصلاحی کتب/"
+      ],
+      "size_bytes": 55445121,
+      "size_human": "52.88 MB",
+      "last_done_date": "2026-12-21T11:05:59.982069+00:00",
+      "status": "completed",
+      "notes": "Speeches/lectures (خطبات، مواعظ، ملفوظات، تقاریر), ethics and manners, virtues and tabligh, Sufism, rights of people, asceticism, poetry."
+    },
+    {
+      "folder": "khatm_nubuwwat_dataset",
+      "dataset": "khatm_nubuwwat",
+      "script": "scripts/build_library_datasets.py",
+      "books": 116,
+      "skipped": 18,
+      "failed": 0,
+      "languages": [
+        "ur"
+      ],
+      "categories": [
+        "ختم نبوت/"
+      ],
+      "size_bytes": 37399410,
+      "size_human": "35.67 MB",
+      "last_done_date": "2026-12-21T11:05:59.993887+00:00",
+      "status": "completed",
+      "notes": "Finality of prophethood literature, Ahmadiyya/Qadiani rebuttals and the 1974 National Assembly report."
+    },
+    {
+      "folder": "lughat_dataset",
+      "dataset": "lughat",
+      "script": "scripts/build_library_datasets.py",
+      "books": 10,
+      "skipped": 10,
+      "failed": 0,
+      "languages": [
+        "ur",
+        "ar"
+      ],
+      "categories": [
+        "لغات/",
+        "قرآن کریم/لغات/"
+      ],
+      "size_bytes": 10006570,
+      "size_human": "9.54 MB",
+      "last_done_date": "2026-12-21T11:06:00.005950+00:00",
+      "status": "completed",
+      "notes": "Urdu/Arabic dictionaries (Feroz ul-Lughat, al-Munjid, al-Qamoos al-Wahid) and Qur'anic word glossaries (Mufradat, Lughat al-Qur'an). Entries use <ar>headword</ar> TAB meaning markup in some books."
+    },
+    {
+      "folder": "periodicals_dataset",
+      "dataset": "periodicals",
+      "script": "scripts/build_library_datasets.py",
+      "books": 757,
+      "skipped": 477,
+      "failed": 0,
+      "languages": [
+        "ur"
+      ],
+      "categories": [
+        "رسائل جرائد مجلات اخبارات/"
+      ],
+      "size_bytes": 58431349,
+      "size_human": "55.72 MB",
+      "last_done_date": "2026-12-21T11:06:00.020359+00:00",
+      "status": "completed",
+      "notes": "Monthly/quarterly journals (al-Haq, Anwar-e-Madina, al-Bayyinat, al-Faruq, Darul Uloom, Nida-e-Darul Uloom, Zabt-e-Momin, ...). Issue year is available as the third path segment."
+    },
+    {
+      "folder": "quran_dataset",
+      "dataset": "quran",
+      "script": "build_quran_dataset.py",
+      "books": 175,
+      "skipped": 33,
+      "failed": 0,
+      "languages": [
+        "ar",
+        "ur",
+        "en"
+      ],
+      "categories": [
+        "قرآن کریم"
+      ],
+      "size_bytes": 382961753,
+      "size_human": "365.22 MB",
+      "last_done_date": "2026-12-21T11:06:00.031336+00:00",
+      "status": "completed",
+      "notes": "Ayah-aligned Qur'an corpus. quran_alignment=ref/positional books have one record per surah:ayah (ayah 0 = basmala). page-only books are stored page-by-page only. Original <qr>/<ur>/<ar> markup is stripped; footnotes are kept in the footnotes field."
+    },
+    {
+      "folder": "seerah_dataset",
+      "dataset": "seerah",
+      "script": "scripts/build_library_datasets.py",
+      "books": 185,
+      "skipped": 47,
+      "failed": 0,
+      "languages": [
+        "ur"
+      ],
+      "categories": [
+        "سیرت/"
+      ],
+      "size_bytes": 22733866,
+      "size_human": "21.68 MB",
+      "last_done_date": "2026-12-21T11:06:00.042810+00:00",
+      "status": "completed",
+      "notes": "Prophetic biography, Companions, elders, prophets, shamail and prophetic proofs (دلائل النبوۃ)."
+    }
+  ],
+  "totals": {
+    "datasets": 16,
+    "books": 84687,
+    "size_bytes": 930770831
+  }
+}
