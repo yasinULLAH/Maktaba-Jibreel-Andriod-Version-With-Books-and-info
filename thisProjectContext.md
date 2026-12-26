@@ -33,14 +33,16 @@ No build step is needed for the frontend. The datasets are produced by standard-
 │   ├── generate-metadata.yml           # Rebuilds metadata.json/manifest.json and publishes a GitHub Release
 │   └── deploy-pages.yml                # Pulls LFS viewer data and deploys the HTML viewer to GitHub Pages
 ├── Maktaba+Jibreel_1.3.3_APKPure.apk   # Original Android app
-├── MaktabaJibreelExtract.exe           # Windows GUI EXE (Git LFS)
-├── dist/MaktabaJibreelExtract.exe      # Duplicate build of the EXE (Git LFS)
-├── settings.json                       # Local EXE settings (gitignored in practice)
+├── .github/workflows/
+│   ├── generate-metadata.yml             # Rebuilds metadata.json/manifest.json and publishes a GitHub Release
+│   ├── deploy-pages.yml                  # Pulls LFS viewer data and deploys the HTML viewer to GitHub Pages
+│   ├── move-big-files-to-release.yml     # Dec 2026: moved big LFS files to Release + purged history
+│   └── restore-books.yml                 # Dec 2026: restored the .mjbz library after the purge
+├── settings.json                         # Local EXE settings (gitignored in practice)
 ├── books/
-│   ├── 10.mjbz ... 5185.mjbz           # 5,181 SQLite book databases (~5.6 GB total)
-│   ├── maktaba_jibreel_catalog.sqlite  # Fast catalogue of all books (Git LFS)
-│   ├── index.html                      # Legacy regex search page ("Maktabatullah"), not part of the new viewer
-│   ├── fatawa.js                       # Legacy synonym/helper script for the old search page
+│   ├── 10.mjbz ... 5185.mjbz             # 5,181 SQLite book databases (~5.6 GB total, regular git blobs)
+│   ├── index.html                        # Legacy regex search page ("Maktabatullah"), not part of the new viewer
+│   ├── fatawa.js                         # Legacy synonym/helper script for the old search page
 │   └── Maktaba Jibreel Data Extract Software/
 │       ├── bismillah Extract all maktaba jibreel data into Folder file.py   # PySide6 desktop GUI (10 modules)
 │       ├── extract_mjbz_json.py        # Core multi-threaded extractor + CLI
@@ -51,22 +53,28 @@ No build step is needed for the frontend. The datasets are produced by standard-
 │       ├── MaktabaJibreelExtract.spec  # PyInstaller recipe
 │       ├── build_exe.ps1               # One-command EXE build
 │       ├── assets/                     # Icon and splash images
-│       ├── metadata.json               # Full metadata + TOC for all 5,181 books (~213 MB, Git LFS)
 │       ├── manifest.json               # Summary + category list + book manifest (~2.8 MB)
 │       ├── requirements.txt            # PySide6>=6.5.0
 │       ├── README.md                   # Tool documentation
 │       └── fatawa and fiqh books only/ # Helper folder
+│
+│   # The following three large files + the EXE were Git LFS until Dec 2026 and
+│   # now live on the `source-library-v1` GitHub Release (release assets are
+│   # free and do not consume the LFS storage quota):
+│   #   maktaba_jibreel_catalog.sqlite  (287 MB)  -> Release source-library-v1
+│   #   .../metadata.json               (208 MB)  -> Release source-library-v1
+│   #   4169.mjbz                       (151 MB)  -> Release source-library-v1
+│   #   MaktabaJibreelExtract.exe       (51 MB)   -> Release source-library-v1
+│
 ├── fatawa_fiqh_dataset/
 │   ├── build_fatawa_fiqh_dataset.py    # Builder (standard library only)
-│   ├── fatawa_fiqh_books.jsonl         # 813 books, one JSON object per line (~467.85 MB, Git LFS)
-│   ├── fatawa_fiqh_books.json          # Same books as a JSON array (~467.85 MB, Git LFS)
+│   ├── fatawa_fiqh_books.jsonl.gz      # 813 books, gzip JSONL (~107.5 MB, Git LFS)
 │   ├── progress.json                   # Completed/failed book IDs + timestamp
 │   ├── status.json                     # Generated summary, counts, keywords, file sizes
 │   └── README.md
 ├── fatawa_qa_dataset/
 │   ├── build_fatawa_qa_dataset.py      # Q&A extractor (standard library only)
-│   ├── fatawa_qa.jsonl                 # 81,181 Q&A pairs, one per line (~311.37 MB, Git LFS)
-│   ├── fatawa_qa.json                  # Same pairs as a JSON array (~311.45 MB, Git LFS)
+│   ├── fatawa_qa.jsonl.gz              # 81,181 Q&A pairs, gzip JSONL (~57.7 MB, Git LFS)
 │   ├── progress.json
 │   ├── status.json
 │   └── README.md
@@ -99,7 +107,7 @@ Each `books/<id>.mjbz` is a standalone SQLite 3 database.
 
 Library totals: 5,181 books, 1,245,625 indexed TOC headings, 721 categories, 4,271 PDF links, languages `ur` 4,840 / `ar` 340 / `en` 1. PDFs are NOT in the repo (hosted on Google Drive).
 
-Largest files (metadata.json, json/jsonl datasets, viewer data, catalogue, EXE) are tracked with **Git LFS** (see `.gitattributes`).
+Largest dataset artifacts are tracked with **Git LFS** (see `.gitattributes`). Since Dec 2026 the very largest binaries (catalogue, metadata.json, 4169.mjbz, EXE) live on the `source-library-v1` **GitHub Release** instead — release assets are free and do not count against the LFS storage quota. The old uncompressed `.jsonl` dataset versions were purged from history; only the `.jsonl.gz` packs remain.
 
 ---
 
@@ -301,7 +309,7 @@ An inline script in `index.html` reads `mjb-settings` before CSS loads to preven
 ## 8. Legacy / Other Files
 
 - `books/index.html` + `books/fatawa.js`: older "Maktabatullah" regex search engine (jQuery + localforage, appcache). Not connected to the new viewer. Paths like `jquery.min.js`/`localforage.js` are not present in the repo.
-- `books/Maktaba Jibreel Data Extract Software/`: desktop GUI/CLI for reading `.mjbz` databases and batch exporting to CSV/JSON/JSONL/XLSX/SQLite/XML/YAML/HTML/MD/TXT/Parquet. Standalone EXE at root and `dist/`.
+- `books/Maktaba Jibreel Data Extract Software/`: desktop GUI/CLI for reading `.mjbz` databases and batch exporting to CSV/JSON/JSONL/XLSX/SQLite/XML/YAML/HTML/MD/TXT/Parquet. Standalone EXE: download from the `source-library-v1` release (moved off LFS in Dec 2026).
 - Google Drive archive holds PDFs, Windows PC version, and Android version: `https://drive.google.com/drive/folders/1Z6U-jcVx7-t2SLZ9wlXil9_UozFW2oTR`
 - `Maktaba+Jibreel_1.3.3_APKPure.apk`: original Android app package.
 
@@ -311,7 +319,8 @@ An inline script in `index.html` reads `mjb-settings` before CSS loads to preven
 
 - Python scripts use **standard library only** (except the PySide6 GUI).
 - Windows development environment, Git Bash; paths in scripts use `os.path` and relative-to-script paths.
-- Keep dataset files and viewer data in Git LFS; `.gitattributes` rules cover `.json`, `.jsonl`, `data/books/*.js`, `data/qa/*.js`, `data/qa_index.js`, `.mjbz`, `*.exe`, `*.sqlite`. `data/index.js` is plain text (not LFS).
+- Keep dataset `.jsonl.gz` packs and viewer data in Git LFS; `.gitattributes` rules cover `data/books/*.js`, `data/qa/*.js`, `data/qa_index.js`, `*.jsonl.gz`, `*.exe`, `*.sqlite`. `data/index.js` is plain text (not LFS).
+- **Dec 2026 storage reorganization:** the account's 10 GB LFS storage quota was exhausted. `move-big-files-to-release.yml` moved the catalogue, metadata.json, 4169.mjbz and the EXE to the `source-library-v1` release and purged them (plus three obsolete uncompressed `.jsonl` files) from history via `git filter-repo`; `restore-books.yml` then restored the 5,181 regular `.mjbz` blobs and extract-software sources, which belong in git (regular blobs are free). Because the LFS batch API is quota-blocked, pushes that add no new LFS objects must run with `GIT_LFS_SKIP_PUSH=1` until orphaned objects are purged (GitHub Support GC request filed / pending).
 - Viewer data is generated — never hand-edit `fatawa_fiqh_viewer/data/*`; rerun builders after dataset changes.
 - Caches/backups are in the browser only (`localStorage`); the app has no backend, no auth, no network calls.
 - Git LFS is installed locally (`git-lfs 3.6.1`). Commits containing changed LFS files need `git lfs push` (normal `git push` with LFS hooks does this).
