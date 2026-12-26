@@ -1,0 +1,106 @@
+name: Move source library to a Release and purge it from git history
+
+# Purpose: the account's Git LFS storage is exhausted. This workflow moves the
+# large "source library" files (Android book archive, catalog database, extract
+# software) to a GitHub Release -- Releases are free and do not count against
+# the LFS quota -- then rewrites git history so the corresponding LFS objects
+# (and three obsolete uncompressed .jsonl versions) are no longer referenced.
+
+on:
+  push:
+    branches: [ repo-cleanup ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: repo-cleanup
+  cancel-in-progress: false
+
+jobs:
+  move-and-purge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out full history (LFS stays as pointers)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          lfs: false
+          persist-credentials: true
+
+      - name: Pull only the release assets from LFS
+        run: |
+          git lfs pull --include "books/maktaba_jibreel_catalog.sqlite,books/4169.mjbz,books/Maktaba Jibreel Data Extract Software/metadata.json,MaktabaJibreelExtract.exe"
+
+      - name: Stage assets outside the worktree
+        run: |
+          mkdir -p "$RUNNER_TEMP/lfs-assets/books" "$RUNNER_TEMP/lfs-assets/sw"
+          cp "books/maktaba_jibreel_catalog.sqlite" "$RUNNER_TEMP/lfs-assets/books/"
+          cp "books/4169.mjbz" "$RUNNER_TEMP/lfs-assets/books/"
+          cp "books/Maktaba Jibreel Data Extract Software/metadata.json" "$RUNNER_TEMP/lfs-assets/sw/"
+          cp "MaktabaJibreelExtract.exe" "$RUNNER_TEMP/lfs-assets/"
+          du -sh "$RUNNER_TEMP/lfs-assets"
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Remove moved files from the repository (HEAD)
+        run: |
+          git rm -r --cached --ignore-unmatch books MaktabaJibreelExtract.exe dist/MaktabaJibreelExtract.exe
+          git commit -m "Move source library, catalog, metadata and extractor to GitHub Release source-library-v1"
+
+      - name: Purge moved files and obsolete objects from all history
+        run: |
+          python -m pip install --quiet git-filter-repo
+          git filter-repo --force --invert-paths \
+            --path books/ \
+            --path MaktabaJibreelExtract.exe \
+            --path dist/MaktabaJibreelExtract.exe \
+            --path fatawa_fiqh_dataset/fatawa_fiqh_books.jsonl \
+            --path fatawa_qa_dataset/fatawa_qa.jsonl \
+            --path hadith_dataset/hadith_books.jsonl
+
+      - name: Force-push rewritten main and drop the cleanup branch
+        run: |
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git" 2>/dev/null || true
+          git push --force origin HEAD:main
+          git push origin --delete repo-cleanup 2>/dev/null || true
+
+      - name: Publish the release with the moved assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="source-library-v1"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --title "Maktaba Jibreel — Source Library & Extract Software" \
+              --notes "Source library files moved out of git/Git LFS to free repository storage.
+
+          Assets:
+          - maktaba_jibreel_catalog.sqlite — full library catalog database (287 MB)
+          - 4169.mjbz — largest source book archive (151 MB)
+          - metadata.json — extraction metadata (208 MB)
+          - MaktabaJibreelExtract.exe — Windows extractor (51 MB)
+
+          The per-category datasets (*.jsonl.gz) remain in the repository via Git LFS." \
+              --latest=false
+          fi
+          gh release upload "$TAG" --clobber \
+            "$RUNNER_TEMP/lfs-assets/MaktabaJibreelExtract.exe" \
+            "$RUNNER_TEMP/lfs-assets/books/maktaba_jibreel_catalog.sqlite" \
+            "$RUNNER_TEMP/lfs-assets/books/4169.mjbz" \
+            "$RUNNER_TEMP/lfs-assets/sw/metadata.json"
+
+      - name: Summary
+        run: |
+          {
+            echo "### Result"
+            echo "LFS files still tracked at HEAD: $(git lfs ls-files | wc -l)"
+            echo ""
+            echo "Remaining LFS files by folder:"
+            git lfs ls-files | sed 's/^.*\* //' | sed 's|/[^/]*$||' | sort | uniq -c | sort -rn || true
+          } >> "$GITHUB_STEP_SUMMARY"
