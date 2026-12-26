@@ -64,6 +64,12 @@ jobs:
             --path hadith_dataset/hadith_books.jsonl
 
       - name: Force-push rewritten main and drop the cleanup branch
+        env:
+          # The rewritten history references only LFS objects that already
+          # exist on the server (we removed references, added none), so the
+          # LFS pre-push batch API call is unnecessary -- and it is currently
+          # rejected by the exhausted account LFS budget.
+          GIT_LFS_SKIP_PUSH: '1'
         run: |
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git" 2>/dev/null || true
           git push --force origin HEAD:main
