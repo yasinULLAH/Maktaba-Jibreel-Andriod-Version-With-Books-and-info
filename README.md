@@ -54,38 +54,32 @@ Maktaba-Jibreel-Andriod-Version-With-Books-and-info/
 ├── arabic_books_dataset/ … contemporary_dataset/                       # Category packs (see DATASETS.md)
 ├── fatawa_fiqh_dataset/ · fatawa_qa_dataset/ · hadith_dataset/         # Earlier datasets
 ├── Maktaba+Jibreel_1.3.3_APKPure.apk
-├── MaktabaJibreelExtract.exe                                            # Standalone Windows GUI (Git LFS, easy access)
-├── dist/
-│   └── MaktabaJibreelExtract.exe                                        # Same build (Git LFS)
+├── scripts/fix_translation_demotion.py                                  # Patches derived datasets in place
 └── books/
-    ├── 101.mjbz ... (5,181 SQLite .mjbz book databases)
-    ├── maktaba_jibreel_catalog.sqlite                                   # Fast library catalogue (Git LFS)
-    └── Maktaba Jibreel Data Extract Software/
-        ├── README.md
-        ├── requirements.txt                                                 # PySide6 + openpyxl + PyYAML
-        ├── settings.json                                                    # Saved GUI paths, theme & reader settings
-        ├── bismillah Extract all maktaba jibreel data into Folder file.py   # PySide6 Desktop GUI Application (10 Modules)
-        ├── mj_export_core.py                                                # Selective multi-format export engine
-        ├── mj_catalog.py                                                    # Persistent library catalogue (fast startup)
-        ├── extract_mjbz_json.py                                             # Core Multi-Threaded Engine & CLI
-        ├── bismillah.py                                                     # CLI Shortcut: Categorized HTML Export
-        ├── copy only fatawa and fiqh files of pdf.py                        # CLI Shortcut: Fatawa/Fiqh PDF Copier
-        ├── MaktabaJibreelExtract.spec                                       # PyInstaller build recipe
-        ├── build_exe.ps1                                                    # One-command EXE builder
-        ├── assets/maktaba_jibreel.ico                                       # Application icon
-        ├── metadata.json                                                    # Full Extracted Metadata & TOCs (Git LFS)
-        └── manifest.json                                                    # Dataset Summary & Book Index
+    ├── 10.mjbz … 5181.mjbz                                              # 5,181 SQLite book databases (regular git blobs)
+    └── Maktaba Jibreel Data Extract Software/                           # Extract software sources (see below)
+
+> **December 2026 — Git LFS storage reorganization:** the three large files
+> that were stored via Git LFS — [`maktaba_jibreel_catalog.sqlite`](https://github.com/yasinULLAH/Maktaba-Jibreel-Andriod-Version-With-Books-and-info/releases/download/source-library-v1/maktaba_jibreel_catalog.sqlite),
+> [`metadata.json`](https://github.com/yasinULLAH/Maktaba-Jibreel-Andriod-Version-With-Books-and-info/releases/download/source-library-v1/metadata.json)
+> and [`4169.mjbz`](https://github.com/yasinULLAH/Maktaba-Jibreel-Andriod-Version-With-Books-and-info/releases/download/source-library-v1/4169.mjbz) —
+> plus the standalone Windows extractor
+> [`MaktabaJibreelExtract.exe`](https://github.com/yasinULLAH/Maktaba-Jibreel-Andriod-Version-With-Books-and-info/releases/download/source-library-v1/MaktabaJibreelExtract.exe)
+> now live on the **[`source-library-v1` release](https://github.com/yasinULLAH/Maktaba-Jibreel-Andriod-Version-With-Books-and-info/releases/tag/source-library-v1)**.
+> Release assets are free and do not consume the account's Git LFS storage quota.
+> The `.mjbz` book library itself remains in git as regular (non-LFS) files,
+> and the three obsolete uncompressed `.jsonl` files were purged from history.
 ```
 
 ---
 
 ## Maktaba Jibreel Data Extract Software (GUI & CLI)
 
-Located in [`books/Maktaba Jibreel Data Extract Software/`](books/Maktaba%20Jibreel%20Data%20Extract%20Software/), the CLI runs on **standard Python 3** with zero external dependencies, while the modern **PySide6 (Qt 6)** desktop GUI (`pip install -r requirements.txt`) adds native RTL Urdu/Arabic rendering, dark/light themes, and 10 integrated modules:
+The extract-software Python sources live in [`books/Maktaba Jibreel Data Extract Software/`](books/Maktaba%20Jibreel%20Data%20Extract%20Software/); the CLI runs on **standard Python 3** with zero external dependencies, while the modern **PySide6 (Qt 6)** desktop GUI (`pip install -r requirements.txt`) adds native RTL Urdu/Arabic rendering, dark/light themes, and 10 integrated modules:
 
 ### 0. Standalone Windows Executable
 
-No Python installation needed — download **[`MaktabaJibreelExtract.exe`](MaktabaJibreelExtract.exe)** from the repository root (also mirrored at [`dist/MaktabaJibreelExtract.exe`](dist/MaktabaJibreelExtract.exe)), double-click, and browse to your `books` folder. Both copies are the same `~51 MB` build (Git LFS). A splash screen appears instantly and every library scan shows a live progress panel (percentage, book count, elapsed time, Cancel); changing the folder with **Browse** reloads automatically. If SmartScreen appears, choose **More info → Run anyway**. `settings.json` is stored next to the EXE. Self-check: `MaktabaJibreelExtract.exe --selftest`.
+No Python installation needed — download **[`MaktabaJibreelExtract.exe`](https://github.com/yasinULLAH/Maktaba-Jibreel-Andriod-Version-With-Books-and-info/releases/download/source-library-v1/MaktabaJibreelExtract.exe)** from the **source-library-v1 release** (~51 MB), double-click, and browse to your `books` folder. A splash screen appears instantly and every library scan shows a live progress panel (percentage, book count, elapsed time, Cancel); changing the folder with **Browse** reloads automatically. If SmartScreen appears, choose **More info → Run anyway**. `settings.json` is stored next to the EXE. Self-check: `MaktabaJibreelExtract.exe --selftest`.
 
 ### 1. Desktop GUI Application
 

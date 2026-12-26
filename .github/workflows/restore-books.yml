@@ -1,0 +1,75 @@
+name: Restore .mjbz library and extract-software sources to git
+
+# The Dec 2026 storage cleanup purged everything under books/ from history,
+# which also removed the 5,181 regular (non-LFS) .mjbz book blobs and the
+# small extract-software sources. Those belong in git (regular blobs are free
+# storage). This workflow restores books/ from the pre-rewrite commit,
+# excluding the three large files that now live on the source-library-v1
+# release, and pushes the result. Everything runs on GitHub infrastructure.
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 'Pre-rewrite commit that still contains books/'
+        required: true
+        default: 'd7099c1e4e38689923e8e04fcf4c18a9a05e20c9'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: restore-books
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out current main (LFS stays as pointers)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          lfs: false
+          persist-credentials: true
+
+      - name: Fetch the pre-rewrite commit
+        run: |
+          git fetch origin "${{ inputs.source_sha }}"
+
+      - name: Restore books/ except the three release-hosted files
+        run: |
+          git restore --source="${{ inputs.source_sha }}" --staged --worktree -- \
+            'books/' \
+            ':(exclude)books/maktaba_jibreel_catalog.sqlite' \
+            ':(exclude)books/4169.mjbz' \
+            ':(exclude)books/Maktaba Jibreel Data Extract Software/metadata.json'
+          echo "Restored entries:"
+          git diff --cached --name-only | wc -l
+
+      - name: Configure git identity and commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Restore .mjbz book library and extract-software sources
+
+          The Dec 2026 LFS cleanup purged books/ wholesale, which also dropped
+          the 5,181 regular (non-LFS) .mjbz blobs and the extract-software
+          sources. They are restored here from the pre-rewrite commit. The
+          three large LFS files (catalog, metadata, 4169.mjbz) stay on the
+          source-library-v1 release."
+
+      - name: Push (regular blobs only, LFS pre-push skipped)
+        env:
+          GIT_LFS_SKIP_PUSH: '1'
+        run: |
+          git push origin main
+
+      - name: Summary
+        run: |
+          {
+            echo "### Restored"
+            echo "- files staged back: $(git diff --cached --name-only | wc -l)"
+            echo "- books tracked now: $(git ls-tree -r HEAD --name-only -- books/ | wc -l)"
+            echo "- LFS files tracked now: $(git lfs ls-files | wc -l)"
+          } >> "$GITHUB_STEP_SUMMARY"
